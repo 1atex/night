@@ -116,7 +116,7 @@
 .night-tab-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--night-secondary); }
 .night-tab[data-selected] .night-tab-title { color: var(--night-text); font-weight: 560; }
 .night-tab[data-sleeping] .night-tab-title { color: var(--night-secondary); }
-.night-tab[data-sleeping] .night-tab-icon { opacity: .86; filter: contrast(.55) brightness(1.48); }
+.night-tab[data-sleeping] .night-tab-icon { opacity: .92; font-size: 10px; font-weight: 650; color: var(--night-secondary); }
 .night-tab[data-sleeping] .night-tab-state { padding: 2px 6px; border: 1px solid var(--night-line); border-radius: var(--night-pill); color: var(--night-secondary); font-size: 9px; }
 :root:not([night-search-open]) .night-tab[data-sleeping][data-pinned] .night-tab-main::after,
 :root[night-rail]:not([night-search-open]) .night-tab[data-sleeping] .night-tab-main::after {

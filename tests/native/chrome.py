@@ -159,6 +159,22 @@ def run(binary, app_ini, output):
           return w.sleepingVector.hasAttribute('pending') && icon?.naturalWidth>0;
         """))
         chrome("w.gBrowser.removeTab(w.sleepingVector,{animate:false}); delete w.sleepingVector;")
+        chrome("""
+          const {SessionStore}=ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs");
+          const tab=w.gBrowser.addTab("about:blank",{skipLoad:true, triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});
+          w.gBrowser.pinTab(tab);
+          w.sleepingPin=tab;
+          SessionStore.setTabState(tab,JSON.stringify({entries:[{url:"about:blank"}],index:1,pinned:true,
+            extData:{"night-favicon":arguments[0],"night-favicon-page":arguments[1],"night-title":"Saved site"}}));
+        """,previous,origin)
+        wait_for(lambda:chrome("""
+          const pin=d.querySelector('#night-pinned-tabs .night-tab[data-sleeping]');
+          const image=pin?.querySelector('.night-tab-icon img');
+          return w.sleepingPin.hasAttribute('pending') && pin?.textContent.includes('Saved site') &&
+            image?.naturalWidth>0 && image?.src===arguments[0];
+        """,previous))
+        chrome("w.gBrowser.removeTab(w.sleepingPin,{animate:false}); delete w.sleepingPin;")
+        print('PASS: sleeping pin keeps its saved favicon and name while the live URI is blank')
         browser.set_context('content')
         browser.navigate(origin)
         wait_for(lambda:chrome("return !!w.gBrowser.selectedTab.getAttribute('image') && !w.gBrowser.selectedTab.hasAttribute('busy');"))

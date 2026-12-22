@@ -1,3 +1,4 @@
+import {NightLoading} from "resource:///modules/night/NightLoading.sys.mjs";
 /* This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
@@ -77,6 +78,7 @@ class NightWindow {
       (tab) => this.#network?.protectsTab(tab) ?? false,
     );
     this.shell = new NightShell(window, this);
+    this.loading = new NightLoading(window);
     NightWindows.init();
     ChromeUtils.importESModule("resource:///modules/night/NightUpdates.sys.mjs").NightUpdates.startup(window).catch(error => console.error("Night update status", error));
     NightIsland.init();
@@ -383,6 +385,7 @@ class NightWindow {
     this.#destroyed = true;
     this.close();
     this.memory.destroy();
+    this.loading.destroy();
     this.shell.destroy();
     this.#window.gBrowser.tabContainer.removeEventListener("TabSelect", this);
   }

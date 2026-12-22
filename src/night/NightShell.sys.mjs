@@ -1,3 +1,4 @@
+import {loadingPage} from "resource:///modules/night/NightLoading.sys.mjs";
 import {NightQuickOpen} from "resource:///modules/night/NightQuickOpen.sys.mjs";
 import {NightEdge} from "resource:///modules/night/NightEdge.sys.mjs";
 import {NightTogether} from 'resource:///modules/night/NightTogether.sys.mjs';
@@ -8,7 +9,7 @@ import {NightIslandView} from "resource:///modules/night/NightIslandView.sys.mjs
 import { NightToolbar } from "resource:///modules/night/NightToolbar.sys.mjs";
 
 import { SessionStore } from "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs";
-import { displayIcon, loadIcon } from "resource:///modules/night/NightFavicon.sys.mjs";
+import { displayIcon, loadIcon, tabURL, sleepingIcon } from "resource:///modules/night/NightFavicon.sys.mjs";
 import {internalPage} from "resource:///modules/night/InternalPages.mjs";
 import {NightTogetherView} from "resource:///modules/night/NightTogetherView.sys.mjs";
 import {NightProfilesView} from "resource:///modules/night/NightProfilesView.sys.mjs";
@@ -799,12 +800,25 @@ export class NightShell {
     return parts;
   }
 
-  #updateRow(tab, parts) {
-    const uri = tab.linkedBrowser.currentURI.spec;
-    const internal = internalPage(uri) ?? (/^about:(home|newtab|blank)(?:[?#]|$)/.test(uri) ? ["Новая вкладка", "moon"] : null);
-    const label = internal
-      ? internal[0]
-      : SessionStore.getCustomTabValue(tab, "night-title") || (tab.label === "New Tab" ? "Новая вкладка" : tab.label);
+  #identity(tab) {
+    const uri = tabURL(tab);
+    const pending = tab.hasAttribute("pending") || tab.hasAttribute("discarded");
+    if (uri === "about:blank" && tab.hasAttribute("busy") && !pending) {
+      const page = loadingPage(tab.linkedBrowser);
+      if (page) return {uri: page.spec, label: page.asciiHost, pending};
+    }
+    const placeholder = pending && uri === "about:blank";
+    const internal = internalPage(uri) ?? (!placeholder && /^about:(home|newtab|blank)(?:[?#]|$)/.test(uri) ? ["Новая вкладка", "moon"] : null);
+    const custom = SessionStore.getCustomTabValue(tab, "night-title");
+    const name = pending && SessionStore.getLazyTabValue(tab, "title");
+    const saved = name && name !== "about:blank" && name !== uri ? name : "";
+    const empty = tab.label === "New Tab" || tab.label === "about:blank";
+    const label = internal?.[0] || custom || saved || (empty ? (pending ? uri : "Новая вкладка") : tab.label);
+    return {uri, internal, label, pending};
+  }
+
+  #updateRow(tab, parts, identity = this.#identity(tab)) {
+    const {uri, internal, label, pending} = identity;
     const { row, main, icon, title, state, close, audio } = parts;
     const audible = !!(tab.soundPlaying || tab.muted);
     audio.toggleAttribute("hidden", !audible);
@@ -815,20 +829,28 @@ export class NightShell {
     row.toggleAttribute("data-loading", tab.hasAttribute("busy"));
     row.toggleAttribute("data-selected", tab.selected);
     row.toggleAttribute("data-split", !!tab.splitview);
-    row.toggleAttribute("data-sleeping", tab.hasAttribute("pending"));
+    row.toggleAttribute("data-sleeping", pending);
     row.toggleAttribute("data-pinned", tab.pinned);
     setAttribute(main, "aria-selected", String(tab.selected));
-    const tooltip = label + (tab.hasAttribute("pending") ? " · выгружена" : "");
+    const tooltip = label + (pending ? " · выгружена" : "");
     setAttribute(main, "title", tooltip);
     setAttribute(main, "aria-label", tooltip);
     setText(title, label);
     const source = displayIcon(tab, uri, internal?.[1]);
-    if (icon.dataset.image !== source) {
-      const favicon = this.#element("img", "", {alt: "", width: "16", height: "16"});
-      icon.replaceChildren(loadIcon(favicon, source));
+    const fallback = pending && !internal && (source.startsWith("page-icon:") || source.endsWith("/night/icons/globe.svg"));
+    if (icon.dataset.image !== source || (icon.dataset.sleepURL ?? "") !== (fallback ? uri : "")) {
       icon.dataset.image = source;
+      delete icon.dataset.sleepURL;
+      if (fallback) {
+        icon.dataset.sleepURL = uri;
+        icon.replaceChildren();
+        sleepingIcon(tab, icon, uri, label);
+      } else {
+        const favicon = this.#element("img", "", {alt: "", width: "16", height: "16", draggable: "false"});
+        icon.replaceChildren(loadIcon(favicon, source));
+      }
     }
-    const stateLabel = tab.hasAttribute("pending")
+    const stateLabel = pending
       ? "Спит"
       : this.#owner.memory.isProtected(tab)
         ? "◇"
@@ -908,11 +930,8 @@ export class NightShell {
     const pins = [],
       normal = [];
     for (const tab of tabs) {
-      const uri = tab.linkedBrowser.currentURI.spec;
-      const internal = internalPage(uri) ?? (/^about:(home|newtab|blank)(?:[?#]|$)/.test(uri) ? ["Новая вкладка", "moon"] : null);
-      const label = internal
-        ? internal[0]
-        : SessionStore.getCustomTabValue(tab, "night-title") || (tab.label === "New Tab" ? "Новая вкладка" : tab.label);
+      const identity = this.#identity(tab);
+      const {uri, label} = identity;
       if (
         query &&
         !`${label} ${uri}`
@@ -925,7 +944,7 @@ export class NightShell {
         parts = this.#row(tab);
         this.#rows.set(tab, parts);
       }
-      this.#updateRow(tab, parts);
+      this.#updateRow(tab, parts, identity);
       const {row} = parts;
       if (tab.pinned) pins.push(row);
       else normal.push(tab);

@@ -1,5 +1,5 @@
 import {downloadItem} from "resource:///modules/night/IslandDownloads.mjs";
-import {tabIcon} from "resource:///modules/night/NightFavicon.sys.mjs";
+import {tabIcon, tabURL} from "resource:///modules/night/NightFavicon.sys.mjs";
 import {homeWidgets, homeLinks, homeGradient} from "resource:///modules/night/HomeModel.mjs";
 import {NightIsland} from "resource:///modules/night/NightIsland.sys.mjs";
 import {PrivateBrowsingUtils} from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
@@ -68,7 +68,7 @@ export class NightHome {
       for (const tab of items) tab.hasAttribute("pending") ? sleeping++ : loaded++;
       tabs = items.sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 3).map(tab => {
         const id = tab.linkedPanel; this.#tabs.set(id, tab);
-        const url = tab.linkedBrowser.currentURI.spec;
+        const url = tabURL(tab);
         const source = tabIcon(tab, url);
         return {id, icon: source?.startsWith("data:image/") ? source : this.#icon(url), title: tab.label.slice(0, 120), sleeping: tab.hasAttribute("pending")};
       });

@@ -2,23 +2,64 @@ import { SessionStore } from "moz-src:///browser/components/sessionstore/Session
 import { getMozRemoteImageURL } from "moz-src:///toolkit/modules/FaviconUtils.sys.mjs";
 import { validIcon } from "resource:///modules/night/WorkspaceModel.mjs";
 
+const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs"});
+
 const ICONS = "chrome://browser/content/night/icons/";
 const GLOBE = ICONS + "globe.svg";
+
+const remembered = new WeakMap();
+const WEB = /^https?:\/\//i;
+
+export function tabURL(tab) {
+  const url = tab.linkedBrowser.currentURI.spec;
+  if (!tab.hasAttribute("pending") && !tab.hasAttribute("discarded")) return url;
+  const lazy = SessionStore.getLazyTabValue(tab, "url");
+  if (WEB.test(lazy)) return lazy;
+  if (url !== "about:blank") return url;
+  const typed = SessionStore.getLazyTabValue(tab, "userTypedValue");
+  if (WEB.test(typed)) return typed;
+  const page = SessionStore.getCustomTabValue(tab, "night-favicon-page");
+  if (WEB.test(page) && localIcon(SessionStore.getCustomTabValue(tab, "night-favicon"))) return page;
+  return remembered.get(tab)?.url || url;
+}
+
+function localIcon(source) {
+  if (source?.startsWith("moz-remote-image:")) {
+    try {
+      const inner = new URL(source).searchParams.get("url");
+      return inner?.startsWith("data:image/") ? source : null;
+    } catch { return null; }
+  }
+  return source?.startsWith("data:image/") ? source : null;
+}
 
 export function tabIcon(tab, url) {
   const sleeping = tab.hasAttribute("pending") || tab.hasAttribute("discarded");
   const native = tab.getAttribute("image");
-  let source = native;
+  let source;
   if (sleeping) {
-    if (native?.startsWith("moz-remote-image:")) return native;
+    const saved = remembered.get(tab);
+    source = localIcon(native) || (saved?.url === url ? saved.source : null);
     if (!source && SessionStore.getCustomTabValue(tab, "night-favicon-page") === url)
-      source = SessionStore.getCustomTabValue(tab, "night-favicon");
+      source = localIcon(SessionStore.getCustomTabValue(tab, "night-favicon"));
+    if (source?.startsWith("moz-remote-image:")) return source;
   } else {
     const current = tab.linkedBrowser.mIconURL;
-    if (!current) return null;
-    if (native?.startsWith("moz-remote-image:")) return native;
-    source = current;
+    if (!current) {
+      if (!tab.hasAttribute("busy") && url !== "about:blank") remembered.delete(tab);
+      return null;
+    }
+    source = native?.startsWith("moz-remote-image:") ? native : current;
+    const last = remembered.get(tab);
+    if (WEB.test(url) && (last?.source !== source || last?.url !== url) && localIcon(source))
+      remembered.set(tab, {url, source});
+    if (source?.startsWith("moz-remote-image:")) return source;
   }
+  return renderableIcon(source, tab);
+}
+
+function renderableIcon(source, tab) {
   if (!validIcon(source)) return null;
   if (/^data:image\/svg\+xml/i.test(source)) {
     const view = tab.ownerDocument.defaultView;
@@ -35,6 +76,31 @@ export function displayIcon(tab, url, internal) {
   const source = tabIcon(tab, url);
   if (source) return source;
   return /^https?:/.test(url) ? "page-icon:" + url : GLOBE;
+}
+
+export async function sleepingIcon(tab, container, url, label) {
+  let host = "";
+  try {
+    const uri = Services.io.newURI(url);
+    host = uri.asciiHost.replace(/^www\./, "");
+    if (host) {
+      const result = await lazy.PlacesUtils.favicons.getFaviconForPage(uri, 16);
+      if (container.dataset.sleepURL !== url) return;
+      const source = renderableIcon(result?.dataURI?.spec, tab);
+      if (source) {
+        const image = new tab.ownerGlobal.Image(16, 16);
+        image.alt = "";
+        image.src = source;
+        await image.decode();
+        if (container.dataset.sleepURL === url) container.replaceChildren(image);
+        return;
+      }
+    }
+  } catch {}
+  if (container.dataset.sleepURL !== url) return;
+  const name = host.split(".")[0] || label;
+  const letters = name.replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toLocaleUpperCase();
+  if (letters) container.textContent = letters;
 }
 
 export function loadIcon(image, source) {

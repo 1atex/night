@@ -1,5 +1,5 @@
 import {PrivateBrowsingUtils} from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
-import {tabIcon} from "resource:///modules/night/NightFavicon.sys.mjs";
+import {tabIcon, tabURL} from "resource:///modules/night/NightFavicon.sys.mjs";
 import {PlacesUtils} from "resource://gre/modules/PlacesUtils.sys.mjs";
 import {setTimeout, clearTimeout} from "resource://gre/modules/Timer.sys.mjs";
 import {HUB_CAPABILITIES, cleanText, findTabs, validHubCommand, webURL} from "resource:///modules/night/IslandHub.mjs";
@@ -71,7 +71,7 @@ export const NightIslandHub = {
       const spaces = window.gNightBrowser.shell.workspaces;
       for (const tab of window.gBrowser.tabs) {
         if (tab.closing) continue;
-        const url = tab.linkedBrowser.currentURI.spec;
+        const url = tabURL(tab);
         const names = [], visited = new Set();
         let folder = spaces.folderOf(tab);
         while (folder && !visited.has(folder)) {
