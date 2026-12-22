@@ -88,7 +88,7 @@ export async function sleepingIcon(tab, container, url, label) {
       if (container.dataset.sleepURL !== url) return;
       const source = renderableIcon(result?.dataURI?.spec, tab);
       if (source) {
-        const image = new tab.ownerGlobal.Image(16, 16);
+        const image = new tab.ownerDocument.defaultView.Image(16, 16);
         image.alt = "";
         image.src = source;
         await image.decode();

@@ -48,6 +48,8 @@ def run(binary, app_ini, output):
     try:
         client.start_session()
         wait_for(lambda: chrome("return !!s;"))
+        chrome("w.original=b.selectedTab; w.slow=s.workspaces.newTab(arguments[0]+'/before');", origin)
+        wait_for(lambda: chrome('return w.slow.label==="Connected" && !w.slow.hasAttribute("busy");'))
         chrome("""
           w.attempts=[];
           w.checkChannel = subject => {
@@ -58,8 +60,9 @@ def run(binary, app_ini, output):
             w.attempts.push([req.allowSpdy, req.allowHttp3, req.allowAltSvc, !!(req.loadFlags & Ci.nsIRequest.LOAD_FRESH_CONNECTION)]);
           };
           Services.obs.addObserver(w.checkChannel, 'http-on-before-connect');
-          w.original=b.selectedTab;
-          w.slow=s.workspaces.newTab(arguments[0]+'/slow');
+          b.selectedBrowser.loadURI(Services.io.newURI(arguments[0]+'/slow'), {
+            triggeringPrincipal: b.selectedBrowser.contentPrincipal
+          });
         """, origin)
         wait_for(lambda: Site.stalled == 1)
         assert not chrome('return !!panel;')

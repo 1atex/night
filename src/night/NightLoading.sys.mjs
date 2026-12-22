@@ -28,7 +28,7 @@ function observe(subject, topic) {
     }
     pending.set(key, {channel, started: Date.now(), fresh});
   }
-  const win = browser.ownerGlobal;
+  const win = browser.ownerDocument.defaultView;
   if (win?.gBrowser?.selectedBrowser === browser) win.gNightBrowser?.loading?.refresh();
 }
 
