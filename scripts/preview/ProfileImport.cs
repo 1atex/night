@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -8,12 +9,22 @@ using System.Web.Script.Serialization;
 internal static class ProfileImport
 {
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 };
+    private const string NetworkMarker = "night-import-network-v1.json";
+    private static readonly string[] RouteCaches = {
+        "AlternateServices.bin", "AlternateServices.txt", "TRRBlacklist.txt"
+    };
     private static readonly HashSet<string> Excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
         "parent.lock", "lock", ".parentlock", "cache2", "startupCache", "shader-cache", "thumbnails",
+        "serviceworker.txt", "ssl_tokens_cache.bin", "ssl_tokens_cache.sqlite", "ssl_tokens_cache.sqlite-wal",
+        "ssl_tokens_cache.sqlite-shm", "ssl_tokens_cache.sqlite-journal", NetworkMarker, NetworkMarker + ".tmp",
         "crashes", "minidumps", "datareporting", "safebrowsing", "chrome", "zen-themes", "user.js",
         "compatibility.ini", "addonStartup.json.lz4", "xulstore.json", "sessionCheckpoints.json",
         "signedInUser.json", "weave", "night-together.json", "night-notices.json", "night-watch-history.json"
     };
+    static ProfileImport()
+    {
+        Excluded.UnionWith(RouteCaches);
+    }
     private static void Write(string path, object value)
     {
         string temporary = path + ".tmp";
@@ -93,6 +104,7 @@ internal static class ProfileImport
                     }
                 }
             }
+            Write(Path.Combine(stage, NetworkMarker), new { status = "clean" });
             Write(report, new { status = "copied", files, bytes });
             return 0;
         }
@@ -102,6 +114,92 @@ internal static class ProfileImport
             Write(report, new { status = "error", message = "Не удалось скопировать профиль. Закрой исходный браузер и проверь свободное место и доступ к папке. " + error.Message, detail = error.StackTrace });
             return 1;
         }
+    }
+    private static string FilterZenWorkers(string path, long importedMicros, out int removed)
+    {
+        removed = 0;
+        if (!File.Exists(path)) return null;
+        Regular(path);
+        if (new FileInfo(path).Length > 16 * 1024 * 1024) return null;
+        string[] lines = File.ReadAllLines(path, new UTF8Encoding(false, true));
+        if (lines.Length == 0 || (lines[0] != "12" && lines[0] != "11")) return null;
+        int fields = lines[0] == "12" ? 17 : 16;
+        var kept = new StringBuilder(lines[0]).Append('\n');
+        int count = 0;
+        for (int i = 1; i < lines.Length;)
+        {
+            const int HandlesFetch = 3, Installed = 6, Expandos = 11;
+            int pairs;
+            long installed;
+            if (lines.Length - i < fields ||
+                !int.TryParse(lines[i + Expandos], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out pairs) ||
+                pairs < 0 || pairs > (lines.Length - i - fields) / 2 ||
+                !long.TryParse(lines[i + Installed], NumberStyles.None, CultureInfo.InvariantCulture, out installed))
+                return null;
+            int next = i + fields + pairs * 2;
+            if (lines[next - 1] != "#") return null;
+            string scope = lines[i + 1];
+            if (installed > 0 && installed <= importedMicros && lines[i + HandlesFetch] == "true" &&
+                (scope.StartsWith("https://", StringComparison.Ordinal) || scope.StartsWith("http://", StringComparison.Ordinal)))
+                count++;
+            else
+                for (int n = i; n < next; n++) kept.Append(lines[n]).Append('\n');
+            i = next;
+        }
+        removed = count;
+        return count == 0 ? null : kept.ToString();
+    }
+    public static void RepairZenNetwork(string root)
+    {
+        string profile = Path.Combine(root, "profile");
+        string marker = Path.Combine(profile, NetworkMarker);
+        string report = Path.Combine(profile, "night-import-report.json");
+        if (!File.Exists(report) || File.Exists(marker)) return;
+        try
+        {
+            Regular(profile);
+            Regular(report);
+            string parentLock = Path.Combine(profile, "parent.lock");
+            if (File.Exists(parentLock)) Regular(parentLock);
+            using (var profileLock = new FileStream(parentLock, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            {
+                if (File.Exists(marker) || new FileInfo(report).Length > Json.MaxJsonLength) return;
+                var import = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(report));
+                object source, date;
+                DateTimeOffset imported;
+                if (import == null || !import.TryGetValue("source", out source) || (source as string) != "Zen" ||
+                    !import.TryGetValue("importedAt", out date) ||
+                    !DateTimeOffset.TryParse(date as string, CultureInfo.InvariantCulture, DateTimeStyles.None, out imported))
+                    return;
+                long micros = (imported.UtcDateTime.Ticks - new DateTime(1970, 1, 1).Ticks) / 10;
+                if (File.Exists(marker + ".tmp")) Regular(marker + ".tmp");
+                string workers = Path.Combine(profile, "serviceworker.txt");
+                int removed;
+                string filtered = FilterZenWorkers(workers, micros, out removed);
+                string backupName = "network-backup-" + Guid.NewGuid().ToString("N");
+                string backup = Path.Combine(root, backupName);
+                foreach (string name in RouteCaches)
+                {
+                    string path = Path.Combine(profile, name);
+                    if (!File.Exists(path)) continue;
+                    Regular(path);
+                    Directory.CreateDirectory(backup);
+                    File.Move(path, Path.Combine(backup, name));
+                }
+                if (filtered != null)
+                {
+                    Directory.CreateDirectory(backup);
+                    string replacement = Path.Combine(backup, "workers.tmp");
+                    File.WriteAllText(replacement, filtered, new UTF8Encoding(false));
+                    File.Replace(replacement, workers, Path.Combine(backup, "serviceworker.txt"));
+                }
+                Write(marker, new { status = "repaired", removed, backup = Directory.Exists(backup) ? backupName : null });
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        catch (ArgumentException) { }
+        catch (InvalidOperationException) { }
     }
     public static bool Apply(string root)
     {

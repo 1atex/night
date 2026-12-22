@@ -15,6 +15,14 @@ The data replaces Night's current profile rather than merging it. The old Night 
 - The source profile is locked during copying. Open Zen profiles are rejected. Symbolic links and junctions within the profile are not followed.
 - Copying is local. Profile contents are not uploaded. Enough disk space is needed for both the imported copy and the retained Night backup.
 
+## Network state
+
+Profile imports start with fresh alternative service routes, TLS resumption caches and service worker registrations. A site can register its worker again on the next visit. Some offline features and notifications may need that visit first. Cookies, local storage, IndexedDB, logins, certificates, HSTS and extension data stay in the profile.
+
+On the first launch through Night.exe after an earlier Zen import, the launcher takes the profile lock before Gecko starts. It moves the saved route caches into a `network-backup-…` directory alongside `profile`. In Gecko registrar versions 11 and 12 it filters HTTP(S) workers that handle fetches and were installed by the time of import. It preserves the original registry in that backup when it changes the file. Newer workers and push-only registrations stay active. An unknown registry format is left untouched.
+
+The launcher records completion and the backup directory in `profile/night-import-network-v1.json`. A busy profile is skipped until the next cold launch. Night does not reload pages or replay requests during the repair.
+
 ## Failure recovery
 
 An incomplete copy never replaces the active profile. Activation happens through Night.exe after Night has closed, with a journal and a readiness marker. A failed directory swap restores the previous profile when possible; a subsequent launch can finish an interrupted swap. A locked Night profile is left intact.

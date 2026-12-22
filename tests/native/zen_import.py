@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import psutil
@@ -18,9 +19,12 @@ from smoke import wait_for
 
 class Page(BaseHTTPRequestHandler):
     def do_GET(self):
-        content = b'<!doctype html><title>Import fixture</title><p>Night import fixture</p>'
+        worker = self.path == '/worker.js'
+        content = (b"addEventListener('fetch', e => { if (new URL(e.request.url).pathname === '/stalled')"
+                   b" e.respondWith(new Promise(() => {})); });" if worker else
+                   b'<!doctype html><title>Import fixture</title><p>Night import fixture</p>')
         self.send_response(200)
-        self.send_header('Content-Type', 'text/html')
+        self.send_header('Content-Type', 'text/javascript' if worker else 'text/html')
         self.end_headers()
         self.wfile.write(content)
 
@@ -61,6 +65,15 @@ def hashes(root):
     return {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest() for path in root.rglob('*') if path.is_file() and path.name not in ['parent.lock', '.parentlock', 'lock']}
 
 
+def register_worker(browser):
+    result = browser.execute_async_script("""
+      const done = arguments[arguments.length - 1];
+      navigator.serviceWorker.register('/worker.js').then(() => navigator.serviceWorker.ready)
+        .then(reg => done(!!reg.active), e => done(String(e)));
+    """)
+    assert result is True, result
+
+
 def run(package, zen, extension, output):
     output.mkdir(parents=True, exist_ok=True)
     server = ThreadingHTTPServer(('127.0.0.1', 0), Page)
@@ -88,6 +101,7 @@ def run(package, zen, extension, output):
         browser.set_context('content')
         browser.navigate(url+'/original')
         browser.execute_script("document.cookie='night_fixture=cookie-value; Max-Age=86400; path=/'; localStorage.setItem('night-fixture','stored-value');")
+        register_worker(browser)
         browser.set_context('chrome')
         result = browser.execute_async_script(f"""
           const done=arguments[arguments.length-1];
@@ -135,6 +149,9 @@ def run(package, zen, extension, output):
         source.joinpath('chrome').mkdir(exist_ok=True)
         source.joinpath('chrome/userChrome.css').write_text('fixture: never load this in Night;')
         source.joinpath('signedInUser.json').write_text('{"fixture":"do not copy account credentials"}')
+        assert '/worker.js' in (source/'serviceworker.txt').read_text(encoding='utf-8')
+        for name in ('AlternateServices.bin', 'ssl_tokens_cache.sqlite', 'ssl_tokens_cache.sqlite-wal'):
+            (source/name).write_bytes(b'foreign network state')
         original = hashes(source)
         target_instance = start([night/'Night.exe'], 2828, output/'zen-import-target.log')
         instances.append(target_instance)
@@ -159,6 +176,9 @@ def run(package, zen, extension, output):
         (output/'zen-import-stage.json').write_text(json.dumps(prepared,ensure_ascii=False,indent=2),encoding='utf-8')
         assert 'error' not in prepared, prepared
         assert prepared['phase'] == 'ready' and prepared['tabs'] >= 2, prepared
+        stage = night/json.loads((night/'night-import.json').read_text())['stage']
+        for name in ('serviceworker.txt', 'AlternateServices.bin', 'ssl_tokens_cache.sqlite', 'ssl_tokens_cache.sqlite-wal'):
+            assert not (stage/name).exists(), name
         assert hashes(source) == original, 'Import modified source data'
         assert (night/'profile'/'keep-before-import.txt').exists(), 'Live Night profile changed before restart'
         target.set_context('content')
@@ -203,8 +223,10 @@ def run(package, zen, extension, output):
         nested = next(f for f in state['folders'] if f['name'] == 'Import nested')
         assert nested['parentId'] == parent['id'] and state['scoped'] >= 1, state
         imported.set_context('content')
-        imported.navigate(url+'/restored')
+        imported.timeout.page_load = 12
+        imported.navigate(url+'/stalled')
         assert imported.execute_script("return document.cookie.includes('night_fixture=cookie-value') && localStorage.getItem('night-fixture')==='stored-value';")
+        register_worker(imported)
         assert (night/prepared['backup']/'keep-before-import.txt').read_text() == 'preserve Night backup'
         assert not (night/'profile'/'signedInUser.json').exists()
         assert not (night/'profile'/'chrome').exists()
@@ -212,6 +234,28 @@ def run(package, zen, extension, output):
         assert hashes(archived) == original
         stop(imported_instance)
         instances.remove(imported_instance)
+        profile = night/'profile'
+        marker = profile/'night-import-network-v1.json'
+        assert json.loads(marker.read_text())['status'] == 'clean'
+        marker.unlink()
+        report = profile/'night-import-report.json'
+        metadata = json.loads(report.read_text(encoding='utf-8'))
+        metadata['importedAt'] = datetime.now(timezone.utc).isoformat(timespec='milliseconds')
+        report.write_text(json.dumps(metadata), encoding='utf-8')
+        original_workers = (profile/'serviceworker.txt').read_bytes()
+        repaired_instance = start([night/'Night.exe'], 2828, output/'zen-import-upgrade.log')
+        instances.append(repaired_instance)
+        repair = json.loads(marker.read_text())
+        assert repair['removed'] == 1, repair
+        assert (night/repair['backup']/'serviceworker.txt').read_bytes() == original_workers
+        repaired = repaired_instance[0]
+        repaired.set_context('content')
+        repaired.timeout.page_load = 12
+        repaired.navigate(url+'/stalled')
+        assert repaired.execute_script("return document.title==='Import fixture' && document.cookie.includes('night_fixture=cookie-value') && localStorage.getItem('night-fixture')==='stored-value';")
+        stop(repaired_instance)
+        instances.remove(repaired_instance)
+        print('PASS: new and existing Zen imports open the worker-controlled page without manual retry; site data and original registrations retained', flush=True)
         (output/'zen-import-result.json').write_text(json.dumps({'source':'Zen 1.24.2b','gecko':result['version'],'copied_files':prepared['files'],'tabs':prepared['tabs'],'workspaces':prepared['workspaces'],'source_unchanged':True,'backup_preserved':True,'account_credentials_excluded':True,'password_decrypted':True,'cookies_and_storage':True,'signed_extension_active':True,'locked_source_rejected':True,'newer_engine_rejected':True,'works_without_source_path':True},indent=2))
         print('PASS: actual Zen profile; encrypted login, bookmark, cookies/localStorage, signed extension, workspaces and tabs; source unchanged, live-profile lock and Night backup',flush=True)
     finally:

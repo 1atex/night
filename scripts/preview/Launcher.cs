@@ -303,7 +303,11 @@ internal static class Launcher
             {
                 try { if (!gate.WaitOne(10000)) throw new IOException("Другой запуск Night ещё завершает импорт."); }
                 catch (AbandonedMutexException) { }
-                try { ProfileImport.Apply(DataRoot); }
+                try
+                {
+                    ProfileImport.Apply(DataRoot);
+                    ProfileImport.RepairZenNetwork(DataRoot);
+                }
                 finally { gate.ReleaseMutex(); }
             }
             if (args.Length == 1 && args[0] == "--apply-import") return 0;
