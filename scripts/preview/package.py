@@ -78,6 +78,25 @@ def package(runtime, output, archive, platform, source_build=False):
     replace_once(browser, "chrome/browser/content/browser/browser.xhtml", "</head>",
                  '<link rel="stylesheet" href="chrome://browser/content/night/night.css" />\n'
                  '<script src="chrome://browser/content/night/bootstrap.js" defer="defer"></script>\n</head>')
+    action = "chrome/browser/content/browser/parent/ext-browserAction.js"
+    replace_once(browser, action, "  getPopup(window, popupURL, blockParser = false) {",
+                 """  getPopup(window, popupURL, blockParser = false) {
+    const state = this.extension.backgroundState;
+    blockParser ||= !!state && state !== "running";""")
+    popup = "modules/ExtensionPopups.sys.mjs"
+    replace_once(browser, popup, "    await Promise.all([\n      this.browserReady,",
+                 """    const { preparePopup } = ChromeUtils.importESModule("resource:///modules/night/NightExtensionPopup.sys.mjs");
+    await preparePopup(this);
+    await Promise.all([
+      this.browserReady,""")
+    replace_once(browser, popup, "        this.browserLoaded.catch(() => {}),",
+                 "        Promise.all([this.browserLoaded, this.contentReady]).catch(() => {}),")
+    replace_once(browser, popup, "    this.ignoreResizes = false;",
+                 """    this.ignoreResizes = false;
+    if (!this.dimensions) {
+      this.stack.setAttribute("night-extension-loading", "true");
+      this.contentReady.then(() => this.stack?.removeAttribute("night-extension-loading"));
+    }""")
     web_request = "modules/WebRequest.sys.mjs"
     replace_once(toolkit, web_request, "const lazy = {};", """const lazy = {};
 const nightWaits = new WeakMap();
@@ -354,7 +373,7 @@ export function nightBlockingListener(wrapper) {
         "source": f"https://github.com/1atex/night/tree/{revision}",
     }, indent=2))
     (output / "README.txt").write_text(
-        "Night Browser 0.18.9 Preview\n\n"
+        "Night Browser 0.18.10 Preview\n\n"
         "Распакуй всю папку в доступное для записи место и запусти Night.exe.\n"
         "В portable-версии профиль хранится в папке profile рядом с Night.exe.\n"
         "После установки через setup профиль находится в %LOCALAPPDATA%\\NightBrowser\\profile.\n"

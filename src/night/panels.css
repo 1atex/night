@@ -64,3 +64,14 @@
 :root[night-browser] :is(#customization-container, #customization-palette-container, #customization-footer) { background: var(--night-page); color: var(--night-text); border-color: var(--night-line); font-family: var(--night-font); }
 :root[night-browser] :is(.customization-target, .customization-target-toolbar) { border-color: var(--night-line); }
 :root[night-browser] menupopup :is(menuitem, menu)[_moz-menuactive="true"] { background: var(--night-selected); color: var(--night-text); }
+
+.webextension-popup-stack[night-extension-loading]::after {
+  content: "Загрузка расширения…";
+  display: grid;
+  place-items: center;
+  min-width: 240px;
+  min-height: 76px;
+  background: var(--night-surface);
+  color: var(--night-secondary);
+  font: 13px var(--night-font);
+}

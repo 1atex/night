@@ -59,10 +59,35 @@ def run(binary, app_ini, output):
         with tempfile.TemporaryDirectory() as directory:
             extension = Path(directory) / "compatibility.xpi"
             with zipfile.ZipFile(extension, "w") as archive:
-                archive.writestr("manifest.json", json.dumps({"manifest_version": 2, "name": "Night compatibility test", "version": "1.0", "browser_specific_settings": {"gecko": {"id": "compatibility@night.test", "strict_min_version": "128.0"}}, "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}], "browser_action": {"default_popup": "popup.html", "default_title": "Compatibility action", "default_icon": "icon.png"}, "background": {"scripts": ["background.js"]}}))
+                archive.writestr("manifest.json", json.dumps({
+                    "manifest_version": 2, "name": "Night compatibility test", "version": "1.0",
+                    "browser_specific_settings": {"gecko": {"id": "compatibility@night.test", "strict_min_version": "128.0"}},
+                    "permissions": ["storage"],
+                    "content_scripts": [{"matches": ["http://127.0.0.1/*"], "js": ["content.js"]}],
+                    "browser_action": {"default_popup": "popup.html", "default_title": "Compatibility action", "default_icon": "icon.png"},
+                    "background": {"scripts": ["background.js"], "persistent": False},
+                }))
                 archive.writestr("content.js", "document.documentElement.setAttribute('data-night-extension', 'running');")
-                archive.writestr("background.js", "browser.browserAction.setBadgeText({text:'3'});")
-                archive.writestr("popup.html", '<!doctype html><meta charset="utf-8"><title>Extension popup</title><body style="width:180px;height:80px">Extension action is available</body>')
+                archive.writestr("background.js", """
+                  window.nightReady = true;
+                  browser.runtime.onMessage.addListener(msg => Promise.resolve(msg === 'ping' ? 'pong' : 'error'));
+                  browser.storage.local.set({fixture: 'saved'}).then(() => browser.browserAction.setBadgeText({text:'3'}));
+                """)
+                archive.writestr("popup.html", '<!doctype html><meta charset="utf-8"><title>Loading</title><body style="margin:0;width:180px;height:80px"><script src="popup.js"></script></body>')
+                archive.writestr("popup.js", """
+                  (async () => {
+                    if (!browser.extension.getViews().some(view => view.nightReady)) {
+                      document.title = "Background unavailable";
+                      return;
+                    }
+                    const settings = await browser.storage.local.get("fixture");
+                    const reply = await browser.runtime.sendMessage("ping");
+                    if (settings.fixture !== "saved" || reply !== "pong") return;
+                    document.body.style.width = "280px";
+                    document.body.style.height = "160px";
+                    document.body.textContent = document.title = "Extension ready";
+                  })();
+                """)
                 archive.writestr("icon.png", (Path(__file__).resolve().parents[2] / 'src/night/branding/icon32.png').read_bytes())
             addon = Addons(browser).install(str(extension), temp=True)
             browser.refresh()
@@ -70,17 +95,41 @@ def run(binary, app_ini, output):
             browser.set_context('chrome')
             browser.execute_script("const {CustomizableUI}=ChromeUtils.importESModule('moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs');CustomizableUI.addWidgetToArea('compatibility_night_test-browser-action',CustomizableUI.AREA_NAVBAR);")
             wait_for(lambda: browser.execute_script(f"const b={WIN}.document.getElementById('compatibility_night_test-browser-action');return b?.getBoundingClientRect().width>0&&b.querySelector('.toolbarbutton-badge')?.textContent==='3';"))
+
+            def check_popup():
+                state = {}
+
+                def ready():
+                    state.update(browser.execute_script(f"""
+                      const w={WIN}, el=w.document.querySelector('panel browser.webextension-popup-browser:not(.webextension-preload-browser)');
+                      if (el?.closest('panel').state !== 'open') return {{}};
+                      const {{width,height}}=el.getBoundingClientRect();
+                      return {{width,height,title:el.contentTitle,extension:el.currentURI?.schemeIs('moz-extension')}};
+                    """))
+                    return state.get("extension") and state.get("title") == "Extension ready" and state["width"] >= 278 and state["height"] >= 158
+                try:
+                    wait_for(ready)
+                except AssertionError as error:
+                    raise AssertionError(state) from error
+                browser.execute_script(f"for(const p of {WIN}.document.querySelectorAll('panel'))if(p.state==='open'&&p.querySelector('browser.webextension-popup-browser'))p.hidePopup();")
+                wait_for(lambda: browser.execute_script(f"return ![...{WIN}.document.querySelectorAll('panel')].some(p=>p.state==='open'&&p.querySelector('browser.webextension-popup-browser'));"))
+
+            stopped = browser.execute_async_script("""
+              const done=arguments[arguments.length-1], ext=WebExtensionPolicy.getByID(arguments[0]).extension;
+              ext.terminateBackground({disableResetIdleForTest:true}).then(() => done(ext.backgroundState), e => done(String(e)));
+            """, script_args=[addon])
+            assert stopped == 'stopped', stopped
             click_toolbar('compatibility_night_test-browser-action')
-            wait_for(lambda: browser.execute_script(f"return [...{WIN}.document.querySelectorAll('panel')].some(p=>p.state==='open'&&p.querySelector('browser.webextension-popup-browser'));"))
-            browser.execute_script(f"for(const p of {WIN}.document.querySelectorAll('panel'))if(p.state==='open'&&p.querySelector('browser.webextension-popup-browser'))p.hidePopup();")
-            wait_for(lambda: browser.execute_script(f"return ![...{WIN}.document.querySelectorAll('panel')].some(p=>p.state==='open'&&p.querySelector('browser.webextension-popup-browser'));"))
+            check_popup()
             browser.execute_script("const {CustomizableUI}=ChromeUtils.importESModule('moz-src:///browser/components/customizableui/CustomizableUI.sys.mjs');CustomizableUI.addWidgetToArea('compatibility_night_test-browser-action',CustomizableUI.AREA_ADDONS);")
             click_toolbar('unified-extensions-button')
             wait_for(lambda: browser.execute_script(f"return {WIN}.document.getElementById('unified-extensions-panel').state==='open';"))
             (output / "night-extensions.png").write_bytes(base64.b64decode(browser.screenshot()))
-            browser.execute_script(f"{WIN}.document.getElementById('unified-extensions-panel').hidePopup();")
+            button = browser.execute_script(f"return {WIN}.document.querySelector('#compatibility_night_test-browser-action .webextension-browser-action').id;")
+            click_toolbar(button)
+            check_popup()
             Addons(browser).uninstall(addon)
-        print("PASS: Firefox WebExtension content script, pinned action, badge, popup and extensions menu", flush=True)
+        print("PASS: WebExtension content script, background wake, local storage, messaging and visible popups from toolbar and menu", flush=True)
         browser.set_context("chrome")
         state = browser.execute_script(f"""
           const w = {WIN}, b = w.gBrowser, s = w.gNightBrowser.shell;

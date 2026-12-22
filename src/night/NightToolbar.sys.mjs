@@ -141,6 +141,10 @@ export class NightToolbar {
     } else if (event.type === "focusout") {
       this.#scheduleHide();
     } else if (event.type === "popupshowing") {
+      if (["toolbar-context-menu", "unified-extensions-context-menu"].includes(event.target.id)) {
+        const {addRestartAction} = ChromeUtils.importESModule("resource:///modules/night/NightExtensionPopup.sys.mjs");
+        addRestartAction(event.target);
+      }
       if (["panel", "menupopup"].includes(event.target.localName)) {
         this.#popups.add(event.target);
         this.#root.setAttribute("night-toolbar-popup", "true");
