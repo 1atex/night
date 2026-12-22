@@ -42,8 +42,10 @@ def run(binary,app_ini,output):
         assert content('return document.cookie;')=='account=private'
         assert chrome('return d.getElementById("night-profile-button").hasAttribute("data-private");')
         assert chrome('const {NightAccounts}=ChromeUtils.importESModule("resource:///modules/night/NightAccounts.sys.mjs");try{NightAccounts.prepare(w);return false;}catch{return !NightAccounts.enabled;}')
+        assert chrome('return w.gNightBrowser.shell.edge.active&&!w.gNightBrowser.shell.edge.open;')
         chrome('d.getElementById("night-profile-button").click();')
         wait_for(lambda:chrome('return d.getElementById("night-profiles-panel").state==="open";'))
+        assert chrome('return w.gNightBrowser.shell.edge.open&&w.getComputedStyle(d.getElementById("night-profile-button")).visibility==="visible";')
         b.set_context('chrome');(output/'night-private-profile.png').write_bytes(base64.b64decode(b.screenshot()))
         chrome('const normal=[...Services.wm.getEnumerator("navigator:browser")].find(win=>win!==w);normal.privateClosed=false;const observer=()=>{normal.privateClosed=true;Services.obs.removeObserver(observer,"last-pb-context-exited");};Services.obs.addObserver(observer,"last-pb-context-exited");w.close();');b.set_context('content');b.switch_to_window(normal)
         wait_for(lambda:chrome('return w.privateClosed;'))

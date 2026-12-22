@@ -1,5 +1,5 @@
 const ZONE_EVENTS = ["pointerenter", "pointerleave", "focusin", "focusout", "lostpointercapture", "dragend"];
-const WINDOW_EVENTS = ["popupshown", "popuphidden", "TabSelect", "pointerdown"];
+const WINDOW_EVENTS = ["popupshowing", "popupshown", "popuphidden", "TabSelect", "pointerdown"];
 
 export class NightEdge {
   #win;
@@ -82,6 +82,12 @@ export class NightEdge {
       case "lostpointercapture":
       case "dragend":
         this.#later();
+        break;
+      case "popupshowing":
+        if (["panel", "menupopup"].includes(e.target.localName) && this.#inside(e.target.anchorNode)) {
+          this.show();
+          this.#later();
+        }
         break;
       case "popupshown":
         if (this.open && ["panel", "menupopup"].includes(e.target.localName)) this.#popups.add(e.target);
