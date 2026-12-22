@@ -10,10 +10,47 @@ class Site(BaseHTTPRequestHandler):
         body=b'<!doctype html><title>Project reference</title><link rel="icon" href="data:,"><input id="draft"><p>Test page</p>'
         self.send_response(200);self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
 
+def check_overlay(chrome):
+    frames = chrome("""
+      const root=d.documentElement, glass=root.getAttribute("night-glass");
+      const [sidebar, tools, nav, page]=["night-sidebar","navigator-toolbox","nav-bar","tabbrowser-tabbox"].map(id=>d.getElementById(id));
+      const samples=[];
+      try {
+        for (const kind of ["youtube", "site"]) {
+          root.setAttribute("night-glass",kind);
+          for (const open of [true,false]) {
+            s.edge.show(open);
+            const parts=[sidebar,tools];
+            const transitions=parts.flatMap(el=>el.getAnimations());
+            for (const a of transitions) a.currentTime=a.effect.getTiming().duration / 2;
+            const x=parts.map(el=>el.getBoundingClientRect().x);
+            const surfaces=[...parts,nav].map(el=>w.getComputedStyle(el));
+            samples.push({kind,open,x,width:sidebar.getBoundingClientRect().width,
+              solid:surfaces.every(style=>style.backgroundColor.startsWith("rgb(") && style.opacity==="1" && style.visibility==="visible"),
+              glass:w.getComputedStyle(page).backgroundColor==="rgba(0, 0, 0, 0)",
+              offset:page.getBoundingClientRect().x});
+            for (const a of transitions) a.finish();
+            sidebar.getBoundingClientRect();
+          }
+        }
+      } finally {
+        if (glass===null) root.removeAttribute("night-glass");
+        else root.setAttribute("night-glass",glass);
+        s.edge.show(false);
+      }
+      return samples;
+    """)
+    for frame in frames:
+        sidebar_x, toolbar_x = frame['x']
+        assert frame['solid'] and frame['glass'] and frame['offset'] == 0, frame
+        assert -frame['width'] < sidebar_x < 0 and abs(sidebar_x - toolbar_x) < 1, frame
+    print('PASS: opaque sidebar and toolbar move together in both directions over YouTube and site glass')
+
+
 def run(binary,app_ini,output):
     output.mkdir(parents=True,exist_ok=True)
     server=ThreadingHTTPServer(('127.0.0.1',0),Site);threading.Thread(target=server.serve_forever,daemon=True).start()
-    b=Marionette(bin=binary,headless=True,prefs={'night.onboarding.completed':True,'night.home.widgets':'["clock","shortcuts","tabs","island"]'},app_args=['-app',app_ini],gecko_log=str(output/'home-ux-gecko.log'))
+    b=Marionette(bin=binary,headless=True,prefs={'night.onboarding.completed':True,'ui.prefersReducedMotion':0,'night.home.widgets':'["clock","shortcuts","tabs","island"]'},app_args=['-app',app_ini],gecko_log=str(output/'home-ux-gecko.log'))
     def chrome(script,*args):
         b.set_context('chrome');return b.execute_script("const w=Services.wm.getMostRecentWindow('navigator:browser'),d=w.document,s=w.gNightBrowser?.shell;"+script,script_args=list(args))
     def selected_content():
@@ -79,6 +116,12 @@ def run(binary,app_ini,output):
                 ["night-sidebar","navigator-toolbox"].every(id=>w.getComputedStyle(d.getElementById(id)).visibility==="hidden");
             """)
         wait_for(hidden)
+        check_overlay(chrome)
+        move(1)
+        wait_for(lambda:chrome('return s.edge.open&&!d.getElementById("night-sidebar").getAnimations().length;'))
+        keys('\ue00a','b')
+        wait_for(hidden)
+        move(800)
         move(1)
         wait_for(lambda:chrome('return s.edge.open&&!d.getElementById("night-sidebar").getAnimations().length;'))
         move(120)

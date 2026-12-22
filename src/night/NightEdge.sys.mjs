@@ -1,3 +1,5 @@
+const REVEAL_DELAY_MS = 90;
+const DISMISS_DELAY_MS = 190;
 const ZONE_EVENTS = ["pointerenter", "pointerleave", "focusin", "focusout", "lostpointercapture", "dragend"];
 const WINDOW_EVENTS = ["popupshowing", "popupshown", "popuphidden", "TabSelect", "pointerdown"];
 
@@ -63,7 +65,7 @@ export class NightEdge {
       if (this.#inside(focus) && (focus.matches(":focus-visible, input, textarea, [contenteditable]") ||
           focus.closest('[role="menu"]'))) return;
       this.show(false);
-    }, 310);
+    }, DISMISS_DELAY_MS);
   }
 
   handleEvent(e) {
@@ -72,7 +74,10 @@ export class NightEdge {
     switch (e.type) {
       case "pointerenter":
         this.#win.clearTimeout(this.#timer);
-        if (e.currentTarget === this.#edge) this.#timer = this.#win.setTimeout(() => this.show(), 100);
+        if (this.open || this.#inside(e.relatedTarget)) break;
+        if (e.currentTarget !== this.#edge || this.#win.getComputedStyle(this.#sidebar).visibility === "visible")
+          this.show();
+        else this.#timer = this.#win.setTimeout(() => this.show(), REVEAL_DELAY_MS);
         break;
       case "focusin":
         this.show();
