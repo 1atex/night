@@ -374,9 +374,7 @@ export class NightShell {
 
   #searchTabs() {
     const root = this.#sidebar.ownerDocument.documentElement;
-    root.removeAttribute("night-sidebar-collapsed");
     root.setAttribute("night-search-open", "true");
-    this.toolbar.observe();
     this.#filter.focus();
     this.#filter.select();
   }

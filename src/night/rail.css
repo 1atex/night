@@ -18,7 +18,16 @@
 }
 :root[night-rail] #night-rail-controls button { width: 40px; height: 36px; }
 :root[night-rail] #night-rail-controls button::before { width: 20px; height: 20px; }
-:root[night-rail] #night-sidebar :is(#night-sidebar-resizer, #night-island-top, .night-island-capsule, #night-memory-status:not([data-message]), #night-focus-button, #night-find-tab, #night-workspace-collapse, #night-space-options, #night-add-workspace, #night-spaces button[aria-pressed="false"], .night-space-name, .night-tab-title, .night-tab-state, .night-folder-chevron, #night-tab-empty, .night-footer-actions > :not(#night-profile-button)) {
+:root[night-rail] #night-sidebar :is(
+  #night-sidebar-resizer, #night-island-top, .night-island-capsule,
+  #night-memory-status:not([data-message]), #night-focus-button, #night-find-tab,
+  #night-workspace-collapse, #night-space-options, #night-add-workspace,
+  #night-spaces button[aria-pressed="false"], .night-space-name,
+  .night-tab-state, .night-folder-chevron, .night-footer-actions > :not(#night-profile-button)
+) {
+  display: none;
+}
+:root[night-rail]:not([night-search-open]) #night-sidebar :is(.night-tab-title, #night-tab-empty) {
   display: none;
 }
 :root[night-rail] #night-sidebar #night-new-tab {
@@ -84,13 +93,37 @@
   z-index: 108;
 }
 :root[night-rail]:not([night-search-open]) #night-sidebar #night-tab-search { display: none; }
-:root[night-rail][night-search-open] #night-sidebar {
-  width: min(var(--night-sidebar-width), 45vw);
-  min-width: min(var(--night-sidebar-width), 45vw);
+:root[night-search-open] #night-pinned-tabs {
+  grid-template-columns: 1fr;
+  gap: 3px;
 }
-:root[night-rail][night-search-open] #night-sidebar #night-rail-controls { flex-direction: row; }
-:root[night-rail][night-search-open] #night-sidebar .night-tab:not([data-pinned]) .night-tab-title,
-:root[night-rail][night-search-open] #night-sidebar .night-folder-main .night-tab-title,
-:root[night-rail][night-search-open] #night-sidebar #night-tab-empty:not([hidden]) { display: block; }
-:root[night-rail][night-search-open] #night-sidebar :is(.night-folder-main, .night-tab:not([data-pinned]) .night-tab-main) { justify-content: flex-start; padding-inline: 12px 22px; }
-:root[night-rail][night-search-open] #night-sidebar #night-pinned-tabs { grid-template-columns: repeat(4, 1fr); }
+:root[night-search-open] .night-tab[data-pinned] .night-tab-main {
+  justify-content: flex-start;
+  padding-inline: 12px 24px;
+}
+:root[night-search-open] .night-tab[data-pinned] .night-tab-title { display: block; }
+
+:root[night-search-open][night-rail]:not([night-focus-mode], [night-sidebar-collapsed], [inFullscreen], [inDOMFullscreen]) #browser {
+  padding-left: var(--night-rail-width);
+}
+:root[night-search-open]:is([night-rail], [night-sidebar-collapsed], [night-focus-mode]) #night-sidebar {
+  display: flex;
+  position: absolute;
+  z-index: 106;
+  left: 8px;
+  top: 8px;
+  width: min(332px, 100vw - 16px);
+  min-width: 0;
+  max-height: min(640px, 100% - 16px);
+  padding: 10px;
+  border: 1px solid var(--night-line);
+  border-radius: 20px;
+  background: var(--night-panel);
+  box-shadow: var(--night-shadow);
+  & :is(#night-rail-controls, #night-sidebar-resizer, #night-island-top, .night-sidebar-header, .night-workspace-row, footer) {
+    display: none;
+  }
+  & #night-tabs-scroll { flex: 0 1 auto; }
+  & #night-tab-search { flex: none; }
+  & :is(.night-folder-main, .night-tab .night-tab-main) { justify-content: flex-start; padding-inline: 12px 22px; }
+}
