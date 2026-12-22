@@ -78,6 +78,24 @@ def package(runtime, output, archive, platform, source_build=False):
     replace_once(browser, "chrome/browser/content/browser/browser.xhtml", "</head>",
                  '<link rel="stylesheet" href="chrome://browser/content/night/night.css" />\n'
                  '<script src="chrome://browser/content/night/bootstrap.js" defer="defer"></script>\n</head>')
+    web_request = "modules/WebRequest.sys.mjs"
+    replace_once(toolkit, web_request, "const lazy = {};", """const lazy = {};
+const nightWaits = new WeakMap();
+export function nightBlockingListener(wrapper) {
+  return nightWaits.get(wrapper);
+}""")
+    replace_once(toolkit, web_request, "            result = await result;", """            if (opts.policy && opts.addonId && channel.type === "main_frame") {
+              const wait = {id: opts.addonId, kind, started: Date.now()};
+              nightWaits.set(channel, wait);
+              try {
+                result = await result;
+              } finally {
+                wait.ended = Date.now();
+                if (nightWaits.get(channel) === wait) nightWaits.delete(channel);
+              }
+            } else {
+              result = await result;
+            }""")
     replace_once(toolkit, "moz-src/browser/components/tabbrowser/TabUnloader.sys.mjs",
                  "tab.undiscardable || tab.selected",
                  "tab.undiscardable || tab.selected || tab.ownerDocument?.defaultView?.gNightBrowser?.memory.shouldKeepLoaded(tab)")
@@ -336,7 +354,7 @@ def package(runtime, output, archive, platform, source_build=False):
         "source": f"https://github.com/1atex/night/tree/{revision}",
     }, indent=2))
     (output / "README.txt").write_text(
-        "Night Browser 0.18.7 Preview\n\n"
+        "Night Browser 0.18.8 Preview\n\n"
         "Распакуй всю папку в доступное для записи место и запусти Night.exe.\n"
         "В portable-версии профиль хранится в папке profile рядом с Night.exe.\n"
         "После установки через setup профиль находится в %LOCALAPPDATA%\\NightBrowser\\profile.\n"

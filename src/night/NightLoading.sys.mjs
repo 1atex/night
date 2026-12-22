@@ -82,9 +82,24 @@ function extensionWaiting(channel) {
   try { return ChannelWrapper.get(channel).suspended; } catch { return false; }
 }
 
+function blockingListener(channel) {
+  if (!extensionWaiting(channel)) return null;
+  const {nightBlockingListener} = ChromeUtils.importESModule("resource://gre/modules/WebRequest.sys.mjs");
+  return nightBlockingListener(ChannelWrapper.get(channel)) ?? null;
+}
+
+function extensionName(wait) {
+  return WebExtensionPolicy.getByID(wait.id)?.name?.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ").trim() || "";
+}
+
+function waitDuration(wait) {
+  return Math.max(0, (wait.ended ?? Date.now()) - wait.started);
+}
+
 function diagnostics({channel, started, fresh, cacheRetry, stopped}, browser) {
   const timing = channel.QueryInterface(Ci.nsITimedChannel);
   const duration = (start, end) => start ? Math.max(0, Math.round((end || Date.now() * 1000) / 1000 - start / 1000)) : null;
+  const wait = blockingListener(channel);
   let protocol = "";
   try { protocol = channel.protocolVersion; } catch {}
   return {
@@ -100,6 +115,9 @@ function diagnostics({channel, started, fresh, cacheRetry, stopped}, browser) {
     transferFinished: !!stopped,
     documentPending: !!browser.webProgress?.isLoadingDocument,
     extensionWaiting: extensionWaiting(channel),
+    extensionName: wait ? extensionName(wait) || null : null,
+    extensionEvent: wait?.kind ?? null,
+    extensionWaitMs: wait ? waitDuration(wait) : null,
     responseStatus: responseStatus(channel),
     cacheRetry: !!cacheRetry,
     fresh,
@@ -149,6 +167,16 @@ export class NightLoading {
   #timer;
   #panel;
   #current;
+  #recent = new Map();
+  #actionWait;
+  #allowed = false;
+  #disabling = false;
+
+  get recentExtensions() {
+    return [...this.#recent.values()].reverse().map(({name, wait}) => ({
+      name, seconds: Math.floor(waitDuration(wait) / 1000),
+    }));
+  }
 
   constructor(win) {
     this.#win = win;
@@ -187,7 +215,8 @@ export class NightLoading {
     const entry = pending.get(browser?.permanentKey);
     if (this.#current !== entry || entry?.dismissed) {
       this.#panel?.remove();
-      this.#panel = this.#current = null;
+      this.#panel = this.#current = this.#actionWait = null;
+      this.#allowed = false;
     }
     if (!entry || entry.dismissed) return;
     const elapsed = Date.now() - entry.started;
@@ -212,15 +241,69 @@ export class NightLoading {
         entry.attempted = true;
       }
     }
-    if (elapsed < DELAY_MS) {
-      this.#timer = win.setTimeout(() => this.refresh(), DELAY_MS - elapsed);
+    const wait = blockingListener(channel);
+    const name = wait && extensionName(wait);
+    const remaining = name ? CACHE_TIMEOUT_MS - waitDuration(wait) : Infinity;
+    const slow = remaining <= 0;
+    if (elapsed < DELAY_MS && !slow) {
+      this.#timer = win.setTimeout(() => this.refresh(), Math.min(remaining, DELAY_MS - elapsed));
       return;
     }
     if (!this.#panel) this.#show(browser, entry);
-    if (entry.stopped || responseStatus(channel)) this.#panel.querySelector(".night-reconnect")?.remove();
-    const status = (extensionWaiting(channel) ? "Ждём расширение" : stage[1]) + " · " + channel.URI.asciiHost;
-    if (this.#panel.firstChild.textContent !== status) this.#panel.firstChild.textContent = status;
+    const reconnect = this.#panel.querySelector(".night-reconnect");
+    if (reconnect) reconnect.hidden = !!(wait || entry.stopped || responseStatus(channel));
+    if (slow && this.#recent.get(wait.id)?.wait !== wait) {
+      this.#recent.delete(wait.id);
+      this.#recent.set(wait.id, {name, wait});
+      if (this.#recent.size > 5) this.#recent.delete(this.#recent.keys().next().value);
+    }
+    const action = this.#panel.querySelector(".night-disable-addon");
+    const candidate = slow && wait.kind !== "onAuthRequired" ? wait : null;
+    if (this.#actionWait !== candidate) {
+      this.#actionWait = candidate;
+      this.#allowed = false;
+      if (candidate) this.#getDisableTarget(candidate).then(addon => {
+        if (this.#actionWait !== candidate || !action.isConnected) return;
+        this.#allowed = !!addon;
+        action.hidden = !this.#allowed;
+      }).catch(() => {});
+    }
+    action.hidden = !this.#allowed;
+    action.disabled = this.#disabling;
+    const status = slow ? `Ждём «${name}» · ${Math.floor(waitDuration(wait) / 1000)} с` :
+      (extensionWaiting(channel) ? "Ждём расширение" : stage[1]) + " · " + channel.URI.asciiHost;
+    const label = this.#panel.firstChild;
+    if (label.textContent !== status) label.title = label.textContent = status;
     this.#timer = win.setTimeout(() => this.refresh(), 1000);
+  }
+
+  async #getDisableTarget(wait) {
+    const {AddonManager} = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+    const addon = await AddonManager.getAddonByID(wait.id);
+    if (!addon?.isActive || addon.type !== "extension" || addon.isSystem || addon.isBuiltin ||
+        !(addon.permissions & AddonManager.PERM_CAN_DISABLE)) return null;
+    return addon;
+  }
+
+  async #disable(browser, entry, node) {
+    const wait = this.#actionWait;
+    const win = this.#win;
+    const current = () => node.isConnected && win.gBrowser.selectedBrowser === browser &&
+      pending.get(browser.permanentKey) === entry && blockingListener(entry.channel) === wait;
+    if (!wait || !this.#allowed || this.#disabling || !current()) return;
+    this.#disabling = node.disabled = true;
+    try {
+      const addon = await this.#getDisableTarget(wait);
+      if (!addon || !current()) return;
+      const title = "Отключить расширение?";
+      const message = `«${extensionName(wait)}» (${wait.id}) перестанет работать на всех сайтах этого профиля. Настройки сохранятся. Включить расширение снова можно на странице about:addons.`;
+      if (Services.prompt.confirm(win, title, message) && current()) await addon.disable();
+    } catch (error) {
+      if (!win.closed) Services.prompt.alert(win, "Не удалось отключить расширение", error.message);
+    } finally {
+      this.#disabling = node.disabled = false;
+      if (!win.closed) this.refresh();
+    }
   }
 
   #show(browser, entry) {
@@ -255,7 +338,11 @@ export class NightLoading {
         loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE,
       });
     }).className = "night-reconnect";
-    button("Диагностика", "Скопировать этап загрузки и время без адреса и данных сайта", node => {
+    const disable = button("Отключить…", "Отключить задерживающее расширение в этом профиле",
+      node => this.#disable(browser, entry, node));
+    disable.className = "night-disable-addon";
+    disable.hidden = true;
+    button("Диагностика", "Скопировать этап загрузки и имя ожидаемого расширения без адреса сайта", node => {
       const report = diagnostics(entry, browser);
       Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(JSON.stringify(report));
       node.textContent = "Скопировано";
@@ -276,6 +363,7 @@ export class NightLoading {
   }
 
   destroy() {
+    this.#recent.clear();
     this.#win.clearTimeout(this.#timer);
     this.#win.gBrowser.removeTabsProgressListener(this);
     this.#win.gBrowser.tabContainer.removeEventListener("TabSelect", this);

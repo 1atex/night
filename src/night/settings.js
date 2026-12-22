@@ -346,6 +346,12 @@ window.addEventListener(
         "browser.tabs.loadInBackground",
         true,
       );
+      const recent = browserWindow.gNightBrowser?.loading?.recentExtensions ?? [];
+      if (recent.length) {
+        const delays = card("Задержки расширений", "Здесь видны расширения, которые задержали открытие вкладки хотя бы на 2,5 секунды. Список хранится до закрытия окна.");
+        for (const {name, seconds} of recent) row(delays, name, `Ожидание · ${seconds} с`);
+        delays.append(button("Управление расширениями", () => browserWindow.openTrustedLinkIn("about:addons", "tab")));
+      }
       const shortcuts = card("Сочетания клавиш");
       for (const [name, keys] of [
         ["Новая вкладка", "Ctrl + T"],
