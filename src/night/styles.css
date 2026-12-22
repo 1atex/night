@@ -168,7 +168,7 @@
   background: var(--night-background) !important;
 }
 :root[night-browser]:not([night-glass]) { background-color: var(--night-background) !important; }
-:root[night-browser] #night-sidebar { border-inline-end: 1px solid var(--night-line); }
+:root[night-browser] #night-sidebar { box-shadow: inset -1px 0 var(--night-line); }
 #night-left-edge { display: none; }
 :root[night-edge]:not([inFullscreen],[inDOMFullscreen],[night-focus-mode],[customizing]) {
   & #night-left-edge {
