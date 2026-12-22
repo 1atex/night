@@ -37,7 +37,7 @@
           aria-autocomplete="list"
           aria-controls="suggestions"
           aria-expanded="false"
-        /><button type="submit" aria-label="Искать">↗</button>
+        /><button type="submit" aria-label="Искать"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
       </form>
       <div id="suggestions" role="listbox" aria-label="Подсказки" hidden></div>
       </div>
@@ -58,27 +58,25 @@
           </div>
         </section>
       </div>
-      <details id="home-customize">
-        <summary>Настроить главную</summary>
+    </main>
+    <details id="home-customize">
+      <summary title="Настроить главную" aria-label="Настроить главную">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>
+        </svg>
+      </summary>
+      <div class="custom-panel">
+        <h2>Новая вкладка</h2>
         <fieldset><legend class="sr-only">Показывать на главной</legend>
           <label><input type="checkbox" data-widget="clock" checked="checked"/>Часы и дата</label>
           <label><input type="checkbox" data-widget="shortcuts" checked="checked"/>Быстрые ссылки</label>
           <label><input type="checkbox" data-widget="tabs"/>Текущее пространство</label>
           <label><input type="checkbox" data-widget="island"/>Island</label>
         </fieldset>
-        <section class="home-custom-section" aria-labelledby="home-links-heading">
-          <h2 id="home-links-heading">Быстрые ссылки <span id="home-links-count"></span></h2>
-          <div id="home-links-editor"></div>
-          <form id="home-link-form">
-            <label>Название<input id="home-link-name" maxlength="40" required="required" autocomplete="off" placeholder="Название сайта" /></label>
-            <label>Адрес<input id="home-link-url" type="text" inputmode="url" maxlength="2048" required="required" autocomplete="off" placeholder="https://example.com" /></label>
-            <div class="home-link-buttons"><button type="submit" id="home-link-save">Добавить</button><button type="button" id="home-link-cancel" hidden="hidden">Отмена</button></div>
-            <p id="home-link-error" role="status" hidden="hidden"></p>
-          </form>
-        </section>
         <section class="home-custom-section" aria-labelledby="home-background-heading">
           <h2 id="home-background-heading">Фон</h2>
-          <div id="home-gradient-presets" role="group" aria-label="Градиент фона">
+          <div id="home-gradient-presets" role="group" aria-label="Фон">
+            <button type="button" data-gradient="lake" aria-label="Вечернее озеро" title="Вечернее озеро"></button>
             <button type="button" data-gradient="none" aria-label="Без градиента" title="Без градиента"></button>
             <button type="button" data-gradient="graphite" aria-label="Графит" title="Графит"></button>
             <button type="button" data-gradient="dusk" aria-label="Сумерки" title="Сумерки"></button>
@@ -91,7 +89,17 @@
             <label class="home-intensity">Насыщенность<input id="home-gradient-intensity" type="range" min="0" max="35" value="18" /><output id="home-gradient-value">18%</output></label>
           </div>
         </section>
-      </details>
-    </main>
+        <section class="home-custom-section" aria-labelledby="home-links-heading">
+          <h2 id="home-links-heading">Быстрые ссылки <span id="home-links-count"></span></h2>
+          <div id="home-links-editor"></div>
+          <form id="home-link-form">
+            <label>Название<input id="home-link-name" maxlength="40" required="required" autocomplete="off" placeholder="Название сайта" /></label>
+            <label>Адрес<input id="home-link-url" type="text" inputmode="url" maxlength="2048" required="required" autocomplete="off" placeholder="https://example.com" /></label>
+            <div class="home-link-buttons"><button type="submit" id="home-link-save">Добавить</button><button type="button" id="home-link-cancel" hidden="hidden">Отмена</button></div>
+            <p id="home-link-error" role="status" hidden="hidden"></p>
+          </form>
+        </section>
+      </div>
+    </details>
   </body>
 </html>

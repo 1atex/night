@@ -1,6 +1,7 @@
 export const HOME_WIDGETS = ["clock", "shortcuts", "tabs", "island"];
 export const DEFAULT_HOME_WIDGETS = ["clock", "shortcuts"];
 export const HOME_GRADIENTS = {
+  lake: {first: "#122336", second: "#b48272"},
   none: {first: "#19202b", second: "#282035"},
   graphite: {first: "#67717e", second: "#3d4655"},
   dusk: {first: "#5264ba", second: "#8a557a"},

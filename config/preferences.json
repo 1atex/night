@@ -64,7 +64,7 @@
   "app.update.auto": false,
   "night.ui.palette": "night",
   "night.ui.density": "comfortable",
-  "night.ui.sidebar-width": 320,
+  "night.ui.sidebar-width": 280,
   "night.ui.animations": true,
   "night.ui.toolbar-autohide": false,
   "browser.urlbar.suggest.topsites": false,
@@ -132,7 +132,7 @@
   "night.together.notices": false,
   "night.together.notice-preview": false,
   "night.home.shortcuts": "[]",
-  "night.home.gradient": "{\"preset\":\"none\"}",
+  "night.home.gradient": "{\"preset\":\"lake\"}",
   "services.sync.prefs.sync.night.home.shortcuts": true,
   "services.sync.prefs.sync.night.home.gradient": true
 }

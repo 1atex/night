@@ -80,7 +80,20 @@ export class NightStartChild extends JSWindowActorChild {
       const row = event.target.closest("[role='option']");
       if (row) this.#pick(Number(row.dataset.index));
     });
-    doc.addEventListener("pointerdown", event => { if (!event.target.closest(".home-search")) this.#close(); });
+    const customize = doc.getElementById("home-customize");
+    doc.addEventListener("pointerdown", event => {
+      if (!event.target.closest(".home-search")) this.#close();
+      if (customize.open && !customize.contains(event.target)) customize.open = false;
+    });
+    doc.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !customize.open || event.isComposing) return;
+      event.preventDefault();
+      customize.open = false;
+      customize.querySelector("summary").focus();
+    });
+    doc.addEventListener("focusin", event => {
+      if (customize.open && !customize.contains(event.target)) customize.open = false;
+    });
     this.contentWindow.addEventListener("blur", () => this.#close());
     doc.addEventListener("visibilitychange", () => {
       if (doc.hidden) this.#close();
@@ -176,7 +189,7 @@ export class NightStartChild extends JSWindowActorChild {
     if (message.name === "NightStart:Home") { this.#renderHome(message.data); return; }
     if (message.name === "NightStart:Suggestions") { this.#render(message.data); return; }
     if (message.name === "NightStart:Focus") {
-      if (!this.document.hidden) this.document.getElementById("query")?.focus({preventScroll: true});
+      if (!this.document.hidden && !this.document.getElementById("home-customize")?.open) this.document.getElementById("query")?.focus({preventScroll: true});
       return;
     }
     if (message.name === "NightStart:SearchEngine") {
@@ -227,7 +240,7 @@ export class NightStartChild extends JSWindowActorChild {
     root.style.setProperty("--home-second", value.second);
     root.style.setProperty("--home-intensity", `${value.intensity}%`);
     for (const button of doc.querySelectorAll("[data-gradient]")) button.setAttribute("aria-pressed", String(button.dataset.gradient === value.preset));
-    doc.getElementById("home-gradient-options").hidden = value.preset === "none";
+    doc.getElementById("home-gradient-options").hidden = value.preset === "none" || value.preset === "lake";
     doc.getElementById("home-gradient-colors").hidden = value.preset !== "custom";
     for (const id of ["first", "second", "intensity"]) doc.getElementById(`home-gradient-${id}`).value = value[id];
     doc.getElementById("home-gradient-value").textContent = `${value.intensity}%`;
@@ -255,7 +268,8 @@ export class NightStartChild extends JSWindowActorChild {
     }
     if (links.length < 12) {
       const add = doc.createElement("button"); add.type = "button"; add.dataset.addLink = "";
-      add.className = "home-add-link"; add.textContent = "+ Добавить ссылку"; nav.append(add);
+      add.className = "home-add-link"; add.textContent = links.length ? "Добавить" : "Добавить ссылку";
+      add.setAttribute("aria-label", "Добавить ссылку"); nav.append(add);
     }
   }
 

@@ -210,7 +210,7 @@ window.addEventListener(
         "comfortable",
       );
       const width = element("input", "", {type: "range", min: "240", max: "420", step: "1", "data-pref": "night.ui.sidebar-width"});
-      width.value = Services.prefs.getIntPref("night.ui.sidebar-width", 320);
+      width.value = Services.prefs.getIntPref("night.ui.sidebar-width", 280);
       width.addEventListener("input", () => Services.prefs.setIntPref("night.ui.sidebar-width", Number(width.value)));
       row(layout, "Ширина боковой панели", "Потяни край панели мышью или используй ползунок.", width);
       toggle(layout, "Кнопки окна при наведении", "Сворачивание, размер и закрытие — в правом верхнем углу.", "night.ui.window-controls-autohide", true);

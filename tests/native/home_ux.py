@@ -61,6 +61,13 @@ def run(binary,app_ini,output):
         shot('night-home-widgets.png')
         content('document.querySelector("#home-tab-items button").click();')
         wait_for(lambda:chrome('return w.gBrowser.selectedTab===w.fixture;'))
+        b.set_window_rect(width=900,height=560)
+        chrome('for(let i=0;i<9;i++) s.workspaces.newTab("about:blank");')
+        visible='const item=d.querySelector(".night-tab[data-selected]")?.getBoundingClientRect(),scroll=d.getElementById("night-tabs-scroll").getBoundingClientRect();return item && item.top>=scroll.top-1 && item.bottom<=scroll.bottom+1;'
+        wait_for(lambda:chrome('return d.getElementById("night-tabs-scroll").scrollTop>0;') and chrome(visible))
+        assert chrome('return d.getElementById("night-new-tab").getBoundingClientRect().bottom<=d.getElementById("night-tabs-scroll").getBoundingClientRect().top;')
+        chrome('w.gBrowser.selectedTab=w.fixture;')
+        wait_for(lambda:chrome('return !!d.querySelector("#night-folder-tree .night-tab[data-selected]");') and chrome(visible))
         (output/'home-ux-result.json').write_text(json.dumps({'passed':True,'manual_new_tab_focus':True,'widgets_persist':True,'workspace_collapse_persisted':True,'permissions_accessible':True,'sharing_indicator_visible':True,'home_tab_activation':True}))
         print('PASS: manual new-tab focus, configurable home, persistent workspace folding and compact address permissions')
     finally:

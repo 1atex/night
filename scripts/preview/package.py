@@ -62,7 +62,7 @@ def package(runtime, output, archive, platform, source_build=False):
         browser[f"modules/night/{module.name}"] = module.read_bytes()
     browser["modules/night/NightBuild.sys.mjs"] = f"export const revision = {json.dumps(revision)};\n".encode()
     for file in source.rglob("*"):
-        if file.is_file() and file.suffix != ".mjs":
+        if file.is_file() and file.suffix != ".mjs" and file.name != "blue-hour.webp":
             browser[f"chrome/browser/content/browser/night/{file.relative_to(source).as_posix()}"] = file.read_bytes()
     license_directory = output / "licenses"
     shutil.copytree(ROOT / "licenses", license_directory)
@@ -112,6 +112,7 @@ def package(runtime, output, archive, platform, source_build=False):
         browser[newtab + name] = (source / "start.html").read_bytes()
     browser[newtab + "night-theme.css"] = (source / "theme.css").read_bytes()
     browser[newtab + "night-start.css"] = (source / "start.css").read_bytes()
+    browser[newtab + "blue-hour.webp"] = (source / "blue-hour.webp").read_bytes()
     browser[newtab + "night-start.js"] = (source / "start.js").read_bytes()
     browser[newtab + "night-newtab.svg"] = (source / "icons/newtab.svg").read_bytes()
     for icon in (source / "sites").iterdir():

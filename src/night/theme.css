@@ -1,13 +1,13 @@
 :root {
-  --night-background: #080809;
-  --night-page: #101012;
-  --night-surface: #1c1c1f;
-  --night-panel: #202023;
+  --night-background: #10151e;
+  --night-page: #111721;
+  --night-surface: #1b222e;
+  --night-panel: #202836;
   --night-accent: #c3ccd9;
-  --night-on-accent: #101012;
+  --night-on-accent: #111721;
   --night-text: #f5f5f7;
-  --night-secondary: #ffffffa6;
-  --night-muted: #ffffff66;
+  --night-secondary: #ffffffbc;
+  --night-muted: #ffffff8c;
   --night-line: #ffffff12;
   --night-hover: #ffffff17;
   --night-selected: #ffffff29;

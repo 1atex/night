@@ -54,6 +54,7 @@ export class NightShell {
   #renderedWorkspace = null;
   #dirtyTabs = new Set();
   #structureDirty = false;
+  #revealSelection = true;
   workspaces;
   toolbar;
 
@@ -247,8 +248,8 @@ export class NightShell {
         ),
       );
     const scroll = this.#element("div", "", {id: "night-tabs-scroll"});
-    scroll.append(this.#pins, workspace, this.#tree, heading, this.#empty, this.#list);
-    this.#sidebar.append(islandTop, this.#filter, scroll, footer);
+    scroll.append(this.#pins, workspace, this.#tree, this.#empty, this.#list);
+    this.#sidebar.append(islandTop, this.#filter, heading, scroll, footer);
     const resize = this.#element("div", "", {id: "night-sidebar-resizer", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Ширина боковой панели", "aria-valuemin": "240", "aria-valuemax": "420"});
     const setWidth = value => Services.prefs.setIntPref("night.ui.sidebar-width", Math.max(240, Math.min(420, Math.round(value))));
     resize.addEventListener("pointerdown", event => {
@@ -266,7 +267,7 @@ export class NightShell {
     resize.addEventListener("keydown", event => {
       if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
         event.preventDefault();
-        const width = Services.prefs.getIntPref("night.ui.sidebar-width", 320);
+        const width = Services.prefs.getIntPref("night.ui.sidebar-width", 280);
         setWidth(event.key === "Home" ? 240 : event.key === "End" ? 420 : width + (event.key === "ArrowRight" ? 8 : -8));
       }
     });
@@ -333,12 +334,12 @@ export class NightShell {
     );
     root.style.setProperty(
       "--night-sidebar-width",
-      `${Math.max(240, Math.min(420, Services.prefs.getIntPref("night.ui.sidebar-width", 320)))}px`,
+      `${Math.max(240, Math.min(420, Services.prefs.getIntPref("night.ui.sidebar-width", 280)))}px`,
     );
     root.toggleAttribute("night-show-search", Services.prefs.getBoolPref("night.ui.show-tab-search", false));
     root.toggleAttribute("night-show-memory", Services.prefs.getBoolPref("night.ui.show-memory-status", false));
     root.toggleAttribute("night-show-tools", Services.prefs.getBoolPref("night.ui.show-tools", true));
-    this.#window.document.getElementById("night-sidebar-resizer")?.setAttribute("aria-valuenow", String(Services.prefs.getIntPref("night.ui.sidebar-width", 320)));
+    this.#window.document.getElementById("night-sidebar-resizer")?.setAttribute("aria-valuenow", String(Services.prefs.getIntPref("night.ui.sidebar-width", 280)));
   }
 
   toggleSidebar() {
@@ -781,6 +782,10 @@ export class NightShell {
     });
     this.#syncChildren(this.#tree, buildTree(null));
     this.#syncChildren(this.#list, (layout.children.get(null) ?? []).filter(node => typeof node !== "string" && visible.has(node) && !this.workspaces.isPinned(node)).map(tab => this.#rows.get(tab).row));
+    if (this.#revealSelection) {
+      this.#revealSelection = false;
+      this.#rows.get(browser.selectedTab)?.row.scrollIntoView({block: "nearest", behavior: "instant"});
+    }
     const emptyHidden = !query || pins.length + normal.length > 0;
     if (this.#empty.hidden !== emptyHidden) this.#empty.hidden = emptyHidden;
     if (this.#renderedWorkspace !== this.workspaces.active) {
@@ -882,6 +887,7 @@ export class NightShell {
       }
       return;
     }
+    if (event.type === "TabSelect") this.#revealSelection = true;
     if (event.type === "TabAttrModified" && !this.#filter.value) {
       if (event.detail?.changed && !event.detail.changed.some(name => ROW_ATTRIBUTES.has(name))) return;
       if (this.#rows.has(event.target)) this.#dirtyTabs.add(event.target);
