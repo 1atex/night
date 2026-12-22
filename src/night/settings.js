@@ -255,6 +255,7 @@ window.addEventListener(
       const navigation = "night.ui.navigation-layout";
       const rail = "night.ui.tab-rail";
       const autohide = "night.ui.toolbar-autohide";
+      const smart = "night.ui.smart-sidebar";
       for (const [position, compact, title] of [
         ["sidebar", false, "Всё слева"],
         ["sidebar", true, "Значки"],
@@ -279,9 +280,11 @@ window.addEventListener(
           option.setAttribute("aria-pressed", String(option.dataset.layout === position && option.dataset.rail === compact));
         }
         layouts.toggleAttribute("data-autohide", Services.prefs.getBoolPref(autohide, false));
+        const sidebarToggle = layout.querySelector(`[data-pref="${smart}"]`);
+        if (sidebarToggle) sidebarToggle.checked = Services.prefs.getBoolPref(smart, true);
       };
       updateLayout();
-      const tracked = [navigation, rail, autohide];
+      const tracked = [navigation, rail, autohide, smart];
       for (const pref of tracked) Services.prefs.addObserver(pref, updateLayout);
       sectionCleanup = () => {
         for (const pref of tracked) Services.prefs.removeObserver(pref, updateLayout);
@@ -302,7 +305,7 @@ window.addEventListener(
       width.value = Services.prefs.getIntPref("night.ui.sidebar-width", 280);
       width.addEventListener("input", () => Services.prefs.setIntPref("night.ui.sidebar-width", Number(width.value)));
       row(layout, "Ширина боковой панели", "Потяни край панели мышью или используй ползунок.", width);
-      toggle(layout, "Умная боковая панель", "На сайтах панель появляется у левого края или по Alt+B.", "night.ui.smart-sidebar");
+      toggle(layout, "Умная боковая панель", "Скрывать на сайтах. Подведи курсор к левому краю или нажми Alt+B, чтобы открыть.", smart, true);
       toggle(layout, "Быстрая вкладка", "Ctrl+T открывает поиск поверх сайта. Enter без текста открывает главную.", "night.ui.quick-tab", true);
       toggle(layout, "Кнопки окна при наведении", "Сворачивание, размер и закрытие — в правом верхнем углу.", "night.ui.window-controls-autohide", true);
       toggle(layout, "Поиск вкладок на панели", "Всегда доступен по Alt+P.", "night.ui.show-tab-search", false);

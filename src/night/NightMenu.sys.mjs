@@ -7,6 +7,7 @@ export class NightMenu {
   #panel;
   #zoom;
   #autohide;
+  #smartSidebar;
   #placementObserver;
 
   constructor(window, toolbar) {
@@ -65,9 +66,16 @@ export class NightMenu {
       }),
     );
     const layout = this.#element("div", "", { class: "night-menu-group" });
+    this.#smartSidebar = this.#action("sidebar", "Скрывать боковую панель", "", () => {
+      const pref = "night.ui.smart-sidebar";
+      Services.prefs.setBoolPref(pref, !Services.prefs.getBoolPref(pref, true));
+      window.gBrowser.selectedBrowser.focus();
+    });
+    this.#smartSidebar.setAttribute("role", "switch");
     this.#autohide = this.#action("toolbar", "Скрывать верхнюю панель", "", () => toolbar.toggleAutohide());
     this.#autohide.setAttribute("role", "switch");
     layout.append(
+      this.#smartSidebar,
       this.#autohide,
       this.#action("focus", "Только сайт", "Alt+Shift+F", () => toolbar.toggleFocus()),
       this.#action("settings", "Настройки", "", () => window.gNightBrowser.openSettings("appearance")),
@@ -138,6 +146,7 @@ export class NightMenu {
     const zoom = Math.round(this.#window.ZoomManager.zoom * 100);
     this.#zoom.querySelector(".night-menu-label").textContent = `${zoom}%`;
     this.#zoom.setAttribute("aria-label", `Масштаб ${zoom}%, сбросить`);
+    this.#smartSidebar.setAttribute("aria-checked", String(Services.prefs.getBoolPref("night.ui.smart-sidebar", true)));
     this.#autohide.setAttribute("aria-checked", String(Services.prefs.getBoolPref("night.ui.toolbar-autohide", false)));
   }
 

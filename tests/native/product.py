@@ -23,6 +23,9 @@ def run(binary, app_ini, output):
     browser = Marionette(prefs={"night.onboarding.completed": True}, bin=binary, headless=True, app_args=["-app", app_ini], gecko_log=str(output / "product-gecko.log"), startup_timeout=60)
 
     def click_toolbar(element_id):
+        if browser.execute_script(f"const edge={WIN}.gNightBrowser.shell.edge;return edge.active&&!edge.open;"):
+            browser.actions.sequence('pointer', 'extension-mouse').pointer_move(x=1, y=250, origin='viewport').perform()
+            wait_for(lambda: browser.execute_script(f"const w={WIN};return w.gNightBrowser.shell.edge.open&&!w.document.getElementById('navigator-toolbox').getAnimations().length;"))
         rect = browser.execute_script(f"return {WIN}.document.getElementById(arguments[0]).getBoundingClientRect().toJSON();", script_args=[element_id])
         browser.actions.sequence('pointer', 'extension-mouse').pointer_move(x=round(rect['x']+rect['width']/2), y=round(rect['y']+rect['height']/2), origin='viewport').pointer_down(button=0).pointer_up(button=0).perform()
 

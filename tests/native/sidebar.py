@@ -69,11 +69,15 @@ def run(binary, app_ini, output):
         assert chrome("return d.querySelector('[data-folder=projects] .night-folder-children').hidden;")
         chrome("s.workspaces.toggleFolder('projects');")
         assert Site.requests == ['/2'], Site.requests
+        assert chrome("return s.edge.active&&!s.edge.open;")
+        browser.actions.sequence('pointer','resize').pointer_move(x=1,y=500,origin='viewport').perform()
+        wait_for(lambda: chrome("return s.edge.open&&!d.getElementById('night-sidebar').getAnimations().length;"))
         rect = chrome("return d.getElementById('night-sidebar-resizer').getBoundingClientRect().toJSON();")
         browser.actions.sequence('pointer', 'resize').pointer_move(x=round(rect['x']+2), y=500, origin='viewport').pointer_down(button=0).pointer_move(x=377, y=500, duration=250, origin='viewport').pointer_up(button=0).perform()
         width = chrome("return Services.prefs.getIntPref('night.ui.sidebar-width');")
         assert 370 <= width <= 385, width
         assert abs(chrome("return d.getElementById('night-sidebar').getBoundingClientRect().width;")-width)<1
+        browser.actions.sequence("pointer", "resize").pointer_move(x=150, y=500, origin="viewport").perform()
         chrome("Services.prefs.setIntPref('night.ui.sidebar-width',320);")
         settle()
         (output/'night-sidebar-filled.png').write_bytes(base64.b64decode(browser.screenshot()))
@@ -111,6 +115,7 @@ def run(binary, app_ini, output):
         settle()
         wait_for(lambda: Site.requests == ['/2','/2'])
         assert chrome("return d.querySelectorAll('#night-pinned-tabs .night-tab').length===2;")
+        assert chrome("return s.edge.active&&!s.edge.open;")
         result = {'nested_folders':True,'scoped_and_global_pins':True,'saved_favicons_while_unloaded':True,'resize_with_pointer':True,'drag_into_folder':True,'move_folder_between_spaces':True,'cycle_guard':True,'repair_without_page_reloads':True,'background_pins_stay_unloaded_after_restart':True,'page_requests':Site.requests}
         (output/'sidebar-result.json').write_text(json.dumps(result,indent=2))
         print('PASS: nested import, saved icons, pointer resize, tab/folder moves, safe repair and lazy pinned restore',flush=True)

@@ -175,6 +175,33 @@ def run(binary, app_ini, output):
         """,previous))
         chrome("w.gBrowser.removeTab(w.sleepingPin,{animate:false}); delete w.sleepingPin;")
         print('PASS: sleeping pin keeps its saved favicon and name while the live URI is blank')
+        chrome("""
+          const {SessionStore}=ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs");
+          const tab=w.gBrowser.addTab("about:blank",{skipLoad:true, triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});
+          w.gBrowser.pinTab(tab);
+          w.sleepingPin=tab;
+          const url="https://chatgpt.com/c/test";
+          SessionStore.setTabState(tab,JSON.stringify({entries:[{url}],index:1,pinned:true,image:arguments[0],
+            extData:{"night-favicon":arguments[0],"night-favicon-page":url}}));
+        """,previous)
+        wait_for(lambda:chrome("""
+          const image=d.querySelector('#night-pinned-tabs .night-tab[data-sleeping] .night-tab-icon img');
+          return w.sleepingPin.hasAttribute('pending') && image?.naturalWidth>=20 &&
+            image.src==='chrome://browser/content/night/sites/chatgpt.svg' && image.width===20;
+        """))
+        assert chrome("""
+          const {displayIcon}=ChromeUtils.importESModule("resource:///modules/night/NightFavicon.sys.mjs");
+          const icon=url=>displayIcon(w.gBrowser.selectedTab,url)?.endsWith("/night/sites/chatgpt.svg");
+          return icon("https://chatgpt.com/") && icon("https://chat.openai.com/chat") &&
+            !icon("https://chatgpt.com.example.org/") && !icon("https://chatgpt.com@example.org/");
+        """)
+        move(1,370)
+        wait_for(lambda:chrome("return w.gNightBrowser.shell.edge.open;"))
+        move(120,370)
+        screenshot('night-sleeping-vector-pin.png')
+        move(750,370)
+        chrome("w.gBrowser.removeTab(w.sleepingPin,{animate:false}); delete w.sleepingPin;")
+        print('PASS: ChatGPT uses a bundled vector at pinned size without waking the saved tab')
         browser.set_context('content')
         browser.navigate(origin)
         wait_for(lambda:chrome("return !!w.gBrowser.selectedTab.getAttribute('image') && !w.gBrowser.selectedTab.hasAttribute('busy');"))
@@ -189,6 +216,8 @@ def run(binary, app_ini, output):
         keys(Keys.RETURN)
         wait_for(lambda: chrome("return w.gBrowser.selectedBrowser.currentURI.spec===arguments[0];", origin+'/sidebar'))
         screenshot('night-site-address.png')
+        move(1,370)
+        wait_for(lambda:chrome("return w.gNightBrowser.shell.edge.open&&!d.getElementById('navigator-toolbox').getAnimations().length;"))
         identity = chrome("return ['trust-icon-container','identity-icon-box'].map(id=>d.getElementById(id)).filter(n=>n?.getBoundingClientRect().width>0)[0]?.getBoundingClientRect().toJSON();")
         assert identity, 'Site identity must remain accessible'
         browser.actions.sequence('pointer', 'mouse').pointer_move(x=round(identity['x']+identity['width']/2), y=round(identity['y']+identity['height']/2), origin='viewport').pointer_down(button=0).pointer_up(button=0).perform()

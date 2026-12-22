@@ -7,6 +7,7 @@ ChromeUtils.defineESModuleGetters(lazy, {PlacesUtils: "resource://gre/modules/Pl
 
 const ICONS = "chrome://browser/content/night/icons/";
 const GLOBE = ICONS + "globe.svg";
+const CHATGPT = /^https:\/\/(?:(?:www\.)?chatgpt\.com|chat\.openai\.com)(?::443)?(?:[/?#]|$)/i;
 
 const remembered = new WeakMap();
 const WEB = /^https?:\/\//i;
@@ -59,12 +60,18 @@ export function tabIcon(tab, url) {
   return renderableIcon(source, tab);
 }
 
+function iconPixels(tab) {
+  const view = tab.ownerDocument.defaultView;
+  const size = tab.pinned ? 20 : view.document.documentElement.hasAttribute("night-rail") ? 19 : 16;
+  return Math.ceil(size * view.devicePixelRatio);
+}
+
 function renderableIcon(source, tab) {
   if (!validIcon(source)) return null;
   if (/^data:image\/svg\+xml/i.test(source)) {
     const view = tab.ownerDocument.defaultView;
     return getMozRemoteImageURL(source, {
-      size: Math.floor(16 * view.devicePixelRatio),
+      size: iconPixels(tab),
       colorScheme: view.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
     });
   }
@@ -74,6 +81,7 @@ function renderableIcon(source, tab) {
 export function displayIcon(tab, url, internal) {
   if (internal) return ICONS + internal + ".svg";
   const source = tabIcon(tab, url);
+  if (CHATGPT.test(url)) return "chrome://browser/content/night/sites/chatgpt.svg";
   if (source) return source;
   return /^https?:/.test(url) ? "page-icon:" + url : GLOBE;
 }
@@ -84,7 +92,7 @@ export async function sleepingIcon(tab, container, url, label) {
     const uri = Services.io.newURI(url);
     host = uri.asciiHost.replace(/^www\./, "");
     if (host) {
-      const result = await lazy.PlacesUtils.favicons.getFaviconForPage(uri, 16);
+      const result = await lazy.PlacesUtils.favicons.getFaviconForPage(uri, iconPixels(tab));
       if (container.dataset.sleepURL !== url) return;
       const source = renderableIcon(result?.dataURI?.spec, tab);
       if (source) {

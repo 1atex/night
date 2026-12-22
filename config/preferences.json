@@ -71,7 +71,7 @@
   "night.ui.density": "comfortable",
   "night.ui.sidebar-width": 280,
   "night.ui.tab-rail": false,
-  "night.ui.smart-sidebar": false,
+  "night.ui.smart-sidebar": true,
   "night.ui.quick-tab": true,
   "night.ui.animations": true,
   "night.ui.toolbar-autohide": false,
