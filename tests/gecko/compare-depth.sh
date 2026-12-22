@@ -16,7 +16,7 @@ probe=(cargo run --locked -q -p webrender --features sw_compositor --example nig
 
 upstream_control=$("${probe[@]}")
 upstream_mixed=$("${probe[@]}" --scrollbars)
-git -C "$source_root" apply --whitespace=error "$repo/scripts/gecko/patches/swgl-depth-tile.patch"
+git -C "$source_root" apply --whitespace=error "$repo/scripts/gecko/patches/swgl-depth-tile.patch" "$repo/scripts/gecko/patches/swgl-atlas.patch"
 night_control=$("${probe[@]}")
 night_mixed=$("${probe[@]}" --scrollbars)
 
@@ -25,3 +25,9 @@ printf '%-12s %12d %12d\n' upstream "$upstream_control" "$upstream_mixed" night 
 (( night_control == upstream_control ))
 (( night_mixed == night_control ))
 (( upstream_mixed - night_mixed >= 2000000 ))
+
+cache="$workspace/webrender/src/texture_cache.rs"
+cp "$cache" "$cache.original"
+trap 'mv "$cache.original" "$cache"' EXIT
+cat "$repo/tests/gecko/swgl_atlas.rs" >> "$cache"
+cargo test --locked -p webrender --features sw_compositor --lib night_atlas:: -- --nocapture

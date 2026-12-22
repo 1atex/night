@@ -9,6 +9,7 @@ $variant = $env:NIGHT_ENGINE_VARIANT
 if (!$variant) { $variant = 'night' }
 if ($variant -notin @('night', 'upstream')) { throw "Unknown Gecko variant: $variant" }
 $pin = Get-Content "$repository/scripts/preview/runtime.json" -Raw | ConvertFrom-Json
+$patches = @('swgl-depth-tile.patch', 'swgl-atlas.patch') | ForEach-Object { Get-Item "$PSScriptRoot/patches/$_" }
 $archive = "$root/source.tar.xz"
 $setup = "$root/MozillaBuild.exe"
 New-Item -ItemType Directory -Force $root, "$root/src", "$root/runtime" | Out-Null
@@ -40,8 +41,10 @@ if ($Phase -eq 'source') {
     tar.exe -xf $archive --strip-components 1 -C "$root/src"
     if (!(Test-Path "$root/src/mach")) { throw "Source archive did not contain mach" }
     if ($variant -eq 'night') {
-        git -C "$root/src" apply --whitespace=error "$PSScriptRoot/patches/swgl-depth-tile.patch"
-        if ($LASTEXITCODE -ne 0) { throw "WebRender patch failed" }
+        foreach ($patch in $patches) {
+            git -C "$root/src" apply --whitespace=error $patch.FullName
+            if ($LASTEXITCODE -ne 0) { throw "WebRender patch failed: $($patch.Name)" }
+        }
     }
     return
 }
@@ -74,7 +77,8 @@ $engine = [ordered]@{
     patches = @()
 }
 if ($engine.variant -eq 'night') {
-    $patch = Get-Item "$PSScriptRoot/patches/swgl-depth-tile.patch"
-    $engine.patches = @(@{ file = $patch.Name; sha256 = (Get-FileHash $patch -Algorithm SHA256).Hash.ToLowerInvariant() })
+    $engine.patches = @(foreach ($patch in $patches) {
+        @{ file = $patch.Name; sha256 = (Get-FileHash $patch.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+    })
 }
 $engine | ConvertTo-Json -Depth 4 | Set-Content "$root/runtime/firefox/night-engine.json" -Encoding utf8

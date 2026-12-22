@@ -153,6 +153,21 @@ job in `gecko-source.yml` runs the regression on the pinned standalone WebRender
 workspace. The Windows source job accepts `engine=night` and `engine=upstream`
 to package both versions using the same compiler configuration.
 
+### Software WebRender texture atlases
+
+The Night source build also applies `swgl-atlas.patch`. Software WebRender
+allocates smaller pages for linear color images, color glyphs and grayscale
+glyphs. The limit is two 512-pixel regions across so each column can still
+hold a full region. Smaller window configurations keep their existing limits.
+Hardware rendering keeps its original atlas sizes.
+
+The renderer job exercises WebRender's allocator and feeds the resulting
+allocation commands to SWGL. It checks empty caches, sparse use, growth across
+pages, full pages and cleanup. Smaller pages can require more texture binds
+and split draw batches. A full cache can consume as much storage as before.
+Use matched source builds for browser memory and frame-time comparisons.
+The ordinary Windows preview ships Mozilla's prebuilt renderer.
+
 ## Whole-browser memory during navigation — 2026-11-20
 
 Night now uses up to two ordinary content processes per site by default. Seven

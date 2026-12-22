@@ -1,0 +1,31 @@
+diff --git a/gfx/wr/webrender/src/renderer/init.rs b/gfx/wr/webrender/src/renderer/init.rs
+index f29a6b9..e3ff115 100644
+--- a/gfx/wr/webrender/src/renderer/init.rs
++++ b/gfx/wr/webrender/src/renderer/init.rs
+@@ -646,5 +646,5 @@ pub fn create_webrender_instance(
+     let supports_r8_texture_upload = device.get_capabilities().supports_r8_texture_upload;
+
+-    let texture_cache_config = options.texture_cache_config.clone();
++    let texture_cache_config = options.texture_cache_config.for_renderer(is_software);
+     let mut picture_tile_size = options.picture_tile_size.unwrap_or(crate::tile_cache::TILE_SIZE_DEFAULT);
+     // Clamp the picture tile size to reasonable values.
+diff --git a/gfx/wr/webrender/src/texture_cache.rs b/gfx/wr/webrender/src/texture_cache.rs
+index ac3470d..dce0e93 100644
+--- a/gfx/wr/webrender/src/texture_cache.rs
++++ b/gfx/wr/webrender/src/texture_cache.rs
+@@ -532,4 +532,15 @@ pub struct TextureCacheConfig {
+
+ impl TextureCacheConfig {
++    pub(crate) fn for_renderer(&self, software: bool) -> Self {
++        let mut config = self.clone();
++        if software {
++            let size = 2 * TEXTURE_REGION_DIMENSIONS;
++            config.color8_linear_texture_size = config.color8_linear_texture_size.min(size);
++            config.color8_glyph_texture_size = config.color8_glyph_texture_size.min(size);
++            config.alpha8_glyph_texture_size = config.alpha8_glyph_texture_size.min(size);
++        }
++        config
++    }
++
+     pub const DEFAULT: Self = TextureCacheConfig {
+         color8_linear_texture_size: 2048,
