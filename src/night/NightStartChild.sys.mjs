@@ -170,9 +170,33 @@ export class NightStartChild extends JSWindowActorChild {
     if (this.#selected < 0) input.removeAttribute("aria-activedescendant");
   }
 
+  async #savePocket(form) {
+    const input = form.querySelector("input"), result = this.document.getElementById("home-pocket-result");
+    if (input.readOnly || !input.value.trim()) return;
+    input.readOnly = true;
+    result.textContent = "Сохраняем…";
+    result.dataset.state = "pending";
+    try {
+      const reply = await this.sendQuery("NightStart:Pocket", {text: input.value});
+      if (!reply?.ok) throw new Error(reply?.error || "Не удалось сохранить в Карман");
+      input.value = "";
+      result.dataset.state = "saved";
+      result.textContent = "Сохранено в Кармане";
+    } catch (error) {
+      result.dataset.state = "error";
+      result.textContent = error.message;
+    } finally {
+      input.readOnly = false;
+      input.addEventListener("input", () => { result.textContent = ""; }, {once: true});
+    }
+  }
+
   handleEvent(event) {
     if (event.type === "DOMContentLoaded") this.#bind();
     if (event.type === "submit") {
+      if (event.target.id === "home-pocket-form") {
+        event.preventDefault(); this.#savePocket(event.target); return;
+      }
       if (event.target.id === "home-link-form") {
         event.preventDefault(); this.#saveLink(); return;
       }
@@ -310,10 +334,20 @@ export class NightStartChild extends JSWindowActorChild {
     }
     if (data.island) {
       doc.getElementById("home-island-status").textContent = data.island.status;
-      doc.querySelector('[data-home-action="integrations"]').textContent = data.island.connected ? "Настроить" : "Подключить";
+      doc.getElementById("home-pocket-form").hidden = !data.island.pocket;
+      doc.getElementById("home-pocket-result").hidden = !data.island.pocket;
+      const transfer = doc.getElementById("home-transfer");
+      const file = data.island.download;
+      transfer.hidden = !file;
+      if (file) {
+        transfer.querySelector("span").textContent = file.name;
+        const progress = transfer.querySelector("progress");
+        if (file.percent === null) progress.removeAttribute("value");
+        else progress.value = file.percent;
+      }
       doc.getElementById("home-island").toggleAttribute("data-connected", data.island.connected);
       for (const action of ["pocket", "browser", "downloads"])
-        doc.querySelector(`[data-home-action="${action}"]`).hidden = !data.island[action === "browser" ? "tabs" : action];
+        doc.querySelector(`.widget-actions [data-home-action="${action}"]`).hidden = !data.island[action === "browser" ? "tabs" : action];
     }
     doc.dispatchEvent(new this.contentWindow.Event("NightHomeChanged"));
   }

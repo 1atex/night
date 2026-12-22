@@ -18,6 +18,14 @@ export class NightStartParent extends JSWindowActorParent {
     const browser = this.browsingContext.top.embedderElement;
     const window = browser?.ownerDocument.defaultView;
     const active = window?.gBrowser?.selectedBrowser === browser;
+    if (message.name === "NightStart:Pocket") {
+      const text = message.data?.text;
+      if (!active || !this.#home?.active || PrivateBrowsingUtils.isWindowPrivate(window) ||
+          typeof text !== "string" || !text.trim() || text.length > 4096) return {ok: false};
+      const value = text.trim();
+      const item = /^https?:\/\//i.test(value) ? {kind: "link", url: value, title: value} : {kind: "text", text: value};
+      return NightIsland.savePocket(item).then(() => ({ok: true}), error => ({ok: false, error: error.message}));
+    }
     if (message.name === "NightStart:Visible") {
       const visible = active && message.data?.visible === true;
       this.#setObserving(visible);

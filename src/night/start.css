@@ -84,18 +84,43 @@ nav a:hover .tile-icon, .home-add-link:not(:only-child):hover::before { backgrou
 .home-add-link:only-child { flex-direction: row; width: auto; padding: 7px 15px; background: #101b2c47; }
 .home-add-link:only-child::before { font-size: 18px; width: auto; height: auto; border: none; background: none; }
 .home-add-link:only-child:hover { background: var(--glass); }
-#home-widgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr)); gap: 14px; margin-top: 28px; }
+#home-widgets { display: grid; gap: 12px; margin-top: 22px; }
 .home-widget { min-width: 0; background: var(--glass); border: 1px solid var(--rim); border-radius: 20px; padding: 16px 18px; }
 .home-widget header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
 .home-widget h2 { font-size: 14px; font-weight: 600; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .widget-caption { color: #ffffffc7; font-size: 12px; line-height: 1.5; margin: 6px 0 0; }
-.home-widget .widget-link { font-size: 12px; padding: 5px 9px; background: #ffffff12; }
+.home-widget .widget-link { font-size: 12px; padding: 4px 8px; background: #ffffff12; }
 .home-widget .widget-link:hover { background: var(--night-selected); }
-.widget-actions { display: flex; flex-wrap: wrap; }
+#home-island { padding: 10px 14px; }
+#home-island:not([data-connected]) {
+  justify-self: center;
+  max-width: 100%;
+  border-radius: 40px;
+  padding: 5px 7px 5px 15px;
+  background: color-mix(in srgb, var(--glass) 68%, transparent);
+}
+#home-island header { justify-content: flex-start; }
+#home-island header > svg { opacity: .8; }
+#home-island[data-connected] header > svg { color: var(--night-accent); opacity: 1; }
+#home-island .widget-link { display: grid; place-items: center; padding: 7px; background: transparent; margin-left: auto; }
+#home-island .widget-link:hover { background: var(--night-hover); }
+#home-island .widget-link svg { width: 16px; height: 16px; }
+#home-island-status { color: #ffffffbd; font-size: 12px; margin-right: 4px; }
+#home-pocket-form { display: flex; margin-top: 8px; border-radius: 20px; padding: 4px; background: #ffffff0e; }
+#home-pocket-form:focus-within { box-shadow: inset 0 0 0 1px var(--night-accent); }
+#home-pocket-input { flex: 1; padding-inline: 12px; outline: none; }
+#home-pocket-form button { display: grid; width: 30px; height: 30px; place-items: center; padding: 0; background: #ffffff15; }
+#home-pocket-form:has(input:valid) button { background: var(--night-accent); color: var(--night-on-accent); }
+#home-pocket-result:not(:empty) { font-size: 12px; margin: 8px 8px 0; }
+#home-transfer { display: flex; align-items: center; width: 100%; padding: 10px; gap: 10px; font-size: 12px; }
+#home-transfer span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+#home-transfer progress { margin-left: auto; height: 5px; width: 30%; accent-color: var(--night-accent); }
+.widget-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.widget-actions svg { width: 16px; height: 16px; opacity: .84; }
 #home-island:not([data-connected]) .widget-actions { display: none; }
 #home-tab-items:not(:empty), #home-island[data-connected] .widget-actions:has(button:not([hidden])) { margin-top: 10px; }
 .home-widget button { border-radius: var(--night-pill); }
-.home-widget .widget-link { padding: 4px 8px; }
+
 #home-tab-items { display: grid; gap: 4px; margin: 0 -8px; }
 #home-tab-items .home-tab { display: flex; align-items: center; text-align: left; gap: 10px; padding: 8px; width: 100%; min-height: 38px; border-radius: 12px; }
 #home-tab-items .home-tab:hover { background: var(--night-hover); }
@@ -103,8 +128,7 @@ nav a:hover .tile-icon, .home-add-link:not(:only-child):hover::before { backgrou
 .home-tab-icon img { width: 16px; height: 16px; object-fit: contain; }
 .home-tab-title { flex: 1; min-width: 0; text-overflow: ellipsis; overflow: hidden; }
 .home-tab-status { font-size: 10px; color: var(--night-muted); }
-.widget-actions { gap: 7px; }
-.widget-actions button { padding: 9px 13px; font-size: 12px; }
+.widget-actions button { display: flex; align-items: center; justify-content: center; flex: 1; gap: 6px; padding: 8px 10px; font-size: 12px; }
 #home-customize { position: fixed; right: 16px; bottom: 16px; z-index: 3; }
 #home-customize summary { width: 38px; height: 38px; background: var(--glass); border: 1px solid var(--rim); }
 #home-customize summary:hover, #home-customize[open] summary { background: var(--night-panel); }
@@ -179,7 +203,7 @@ nav a:hover .tile-icon, .home-add-link:not(:only-child):hover::before { backgrou
 
 :root[data-night-style="minimal"] {
   & .clock { font-weight: 310; }
-  & .home-search { width: min(100%, 500px); margin-inline: auto; }
+  & .home-search, & #home-widgets { width: min(100%, 500px); margin-inline: auto; }
   & #home-search-form {
     height: 48px;
     padding-inline: 16px 7px;

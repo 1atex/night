@@ -1,3 +1,4 @@
+import {downloadItem} from "resource:///modules/night/IslandDownloads.mjs";
 import {tabIcon} from "resource:///modules/night/NightFavicon.sys.mjs";
 import {homeWidgets, homeLinks, homeGradient} from "resource:///modules/night/HomeModel.mjs";
 import {NightIsland} from "resource:///modules/night/NightIsland.sys.mjs";
@@ -74,10 +75,18 @@ export class NightHome {
     }
     const data = {enabled, links: links.map(link => ({...link, icon: this.#icon(link.url)})), gradient, tabs, loaded, sleeping, workspace: spaces?.items.find(item => item.id === spaces.active)?.name ?? "Вкладки",
       island: enabled.includes("island") ? {private: isPrivate, connected: !isPrivate && NightIsland.ready,
-        status: isPrivate ? "Недоступен в приватном окне" : NightIsland.ready ? "Подключён" : NightIsland.status === "disabled" ? "Интеграция выключена" : "Ожидаем подключение",
+        status: isPrivate ? "Недоступен в приватном окне" : NightIsland.ready ? "Подключён" : NightIsland.status === "disabled" ? "Интеграция выключена" : "Нет связи",
         pocket: !isPrivate && NightIsland.ready && NightIsland.hub.enabled("pocket") && NightIsland.capabilities.has("pocket"),
         tabs: !isPrivate && NightIsland.ready && NightIsland.hub.enabled("tabs") && NightIsland.capabilities.has("tabs"),
         downloads: !isPrivate && NightIsland.ready && Services.prefs.getBoolPref("night.island.downloads", false) && NightIsland.capabilities.has("show-downloads")} : null};
+    if (data.island?.downloads) {
+      for (const [id, file] of NightIsland.entries) {
+        const item = downloadItem(id, file);
+        if (item?.state !== "active") continue;
+        data.island.download = {name: item.name, percent: item.total ? Math.min(100, Math.floor(100 * item.current / item.total)) : null};
+        break;
+      }
+    }
     const key = JSON.stringify(data);
     if (key !== this.#previous) { this.#previous = key; this.#actor.sendAsyncMessage("NightStart:Home", data); }
   }

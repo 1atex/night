@@ -49,12 +49,24 @@
           <div id="home-tab-items"></div>
         </section>
         <section class="home-widget" id="home-island" hidden="hidden" aria-labelledby="home-island-name">
-          <header><h2 id="home-island-name">Island</h2><button type="button" class="widget-link" data-home-action="integrations">Настроить</button></header>
-          <p class="widget-caption" id="home-island-status">Проверяем подключение</p>
+          <header>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2m4.5-6v10M12 3v18m4.5-13v8M21 10v4"/></svg>
+            <h2 id="home-island-name">Island</h2>
+            <span id="home-island-status">Подключение…</span>
+            <button type="button" class="widget-link" data-home-action="integrations" aria-label="Настроить Island" title="Настроить Island">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4m4 0h10M3 16h10m4 0h4"/><circle cx="9" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg>
+            </button>
+          </header>
+          <form id="home-pocket-form" hidden="hidden">
+            <input id="home-pocket-input" maxlength="4096" autocomplete="off" placeholder="Заметка или ссылка в Карман" aria-label="Сохранить в Карман Island" required="required" />
+            <button type="submit" title="Сохранить в Карман" aria-label="Сохранить в Карман"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+          </form>
+          <div id="home-pocket-result" role="status"></div>
+          <button type="button" id="home-transfer" data-home-action="downloads" hidden="hidden"><span></span><progress max="100"></progress></button>
           <div class="widget-actions">
-            <button type="button" data-home-action="pocket" hidden="hidden">Карман</button>
-            <button type="button" data-home-action="browser" hidden="hidden">Вкладки</button>
-            <button type="button" data-home-action="downloads" hidden="hidden">Загрузки</button>
+            <button type="button" data-home-action="pocket" hidden="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6q0-2 2-2h14q2 0 2 2v5a9 9 0 0 1-18 0Zm5 4 4 4 4-4"/></svg>Карман</button>
+            <button type="button" data-home-action="browser" hidden="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="15" height="13" rx="3"/><path d="M7 4h11q3 0 3 3v9"/></svg>Вкладки</button>
+            <button type="button" data-home-action="downloads" hidden="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v2q0 2 2 2h12q2 0 2-2v-2"/></svg>Загрузки</button>
           </div>
         </section>
       </div>
