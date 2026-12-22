@@ -4,7 +4,7 @@ import {SearchService} from "moz-src:///toolkit/components/search/SearchService.
 import {NightIsland} from "resource:///modules/night/NightIsland.sys.mjs";
 import {NightHome} from "resource:///modules/night/NightHome.sys.mjs";
 
-const PREFS = ["night.ui.palette", "night.island.appearance", "night.ui.animations"];
+const PREFS = ["night.ui.style", "night.ui.palette", "night.island.appearance", "night.ui.animations"];
 const TOPICS = ["night-island-appearance", "browser-search-engine-modified"];
 
 export class NightStartParent extends JSWindowActorParent {
@@ -93,6 +93,7 @@ export class NightStartParent extends JSWindowActorParent {
   async observe() {
     try {
       this.sendAsyncMessage("NightStart:Appearance", {
+        style: Services.prefs.getStringPref("night.ui.style", "classic"),
         palette: Services.prefs.getStringPref("night.ui.palette", "night"),
         appearance: NightIsland.sharedAppearance,
         motion: Services.prefs.getBoolPref("night.ui.animations", true),

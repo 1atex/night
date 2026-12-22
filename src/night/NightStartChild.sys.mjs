@@ -199,6 +199,7 @@ export class NightStartChild extends JSWindowActorChild {
       return;
     }
     if (message.name !== "NightStart:Appearance") return;
+    this.document.documentElement.dataset.nightStyle = message.data.style;
     const palette = message.data.palette;
     this.document.documentElement.dataset.motion = String(message.data.motion);
     this.document.documentElement.dataset.palette =

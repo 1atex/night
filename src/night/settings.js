@@ -11,6 +11,11 @@ window.addEventListener(
     const XHTML = "http://www.w3.org/1999/xhtml";
     const browserWindow = window.browsingContext.topChromeWindow;
     const updateTheme = () => {
+      const style = Services.prefs.getStringPref("night.ui.style", "classic");
+      document.documentElement.dataset.nightStyle = style;
+      for (const option of document.querySelectorAll("[data-style-choice]")) {
+        option.setAttribute("aria-pressed", String(option.dataset.styleChoice === style));
+      }
       applyIslandAppearance(document.documentElement, NightIsland.sharedAppearance);
       document.documentElement.setAttribute(
         "data-palette",
@@ -144,6 +149,18 @@ window.addEventListener(
       row(parent, title, description, select);
     }
     function appearance() {
+      const styles = card("Стиль");
+      const choices = element("div", "", {class: "style-grid", role: "group", "aria-label": "Стиль интерфейса"});
+      for (const [key, name] of [["classic", "Классика"], ["minimal", "Минимализм"], ["expressive", "Expressive"]]) {
+        const option = button("", () => Services.prefs.setStringPref("night.ui.style", key), "style-choice");
+        option.dataset.styleChoice = key;
+        option.setAttribute("aria-pressed", String(key === document.documentElement.dataset.nightStyle));
+        const preview = element("span", "", {class: "style-preview", "aria-hidden": "true"});
+        preview.append(element("i"), element("i"), element("i"));
+        option.append(preview, element("span", name));
+        choices.append(option);
+      }
+      styles.append(choices);
       const themes = card("Палитра");
       const grid = element("div", "", { class: "theme-grid" });
       const selected = Services.prefs.getStringPref(

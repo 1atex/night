@@ -29,6 +29,13 @@ def run(binary,app_ini,output):
         b.start_session();b.set_window_rect(width=1280,height=900);wait_for(lambda:chrome('return !!s;'))
         click('night-new-tab')
         wait_for(lambda:content('return document.activeElement?.id==="query";'))
+        for style, height in [('minimal', 48), ('expressive', 62), ('classic', 56)]:
+            chrome('Services.prefs.setStringPref("night.ui.style",arguments[0]);',style)
+            wait_for(lambda:content("""
+              return document.documentElement.dataset.nightStyle===arguments[0] &&
+                document.getElementById("home-search-form").offsetHeight===arguments[1] &&
+                document.activeElement?.id==="query";
+            """,style,height))
         b.actions.sequence('key','manual-home').key_down('q').key_up('q').perform()
         assert content('return document.getElementById("query").value==="q";')
         wait_for(lambda:content('return document.getElementById("home-tab-count").textContent.length>0;'))

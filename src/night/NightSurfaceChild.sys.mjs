@@ -13,6 +13,7 @@ export class NightSurfaceChild extends JSWindowActorChild {
   receiveMessage(message) {
     if (message.name !== "NightSurface:Appearance") return;
     const root = this.document.documentElement;
+    root.dataset.nightStyle = message.data.style;
     root.dataset.palette = message.data.palette;
     root.dataset.motion = String(message.data.motion);
     applyIslandAppearance(root, message.data.appearance);

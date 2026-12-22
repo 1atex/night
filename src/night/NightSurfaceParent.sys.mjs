@@ -1,6 +1,6 @@
 import {NightIsland} from "resource:///modules/night/NightIsland.sys.mjs";
 
-const PREFS = ["night.ui.palette", "night.ui.animations", "night.island.appearance"];
+const PREFS = ["night.ui.style", "night.ui.palette", "night.ui.animations", "night.island.appearance"];
 const observers = new Set();
 const changes = {observe() { for (const ref of observers) { const actor = ref.deref(); if (actor) actor.update(); else observers.delete(ref); } }};
 
@@ -20,6 +20,7 @@ export class NightSurfaceParent extends JSWindowActorParent {
   }
   update() {
     try { this.sendAsyncMessage("NightSurface:Appearance", {
+      style: Services.prefs.getStringPref("night.ui.style", "classic"),
       palette: Services.prefs.getStringPref("night.ui.palette", "night"),
       motion: Services.prefs.getBoolPref("night.ui.animations", true),
       appearance: NightIsland.sharedAppearance,

@@ -121,7 +121,7 @@ export class NightShell {
     });
     const heading = this.#element("header", "", { class: "night-sidebar-header" });
     heading.append(
-      this.#button("Открыть вкладку", "Новая вкладка · Ctrl+T", () => this.workspaces.newTab(), {
+      this.#button("Новая вкладка", "Новая вкладка · Ctrl+T", () => this.workspaces.newTab(), {
         id: "night-new-tab",
       }),
       this.#button("", "Найти вкладку · Alt+P", () => this.#searchTabs(), {
@@ -327,6 +327,7 @@ export class NightShell {
 
   observe() {
     const root = this.#window.document.documentElement;
+    setAttribute(root, "data-night-style", Services.prefs.getStringPref("night.ui.style", "classic"));
     const palette = Services.prefs.getStringPref(
       "night.ui.palette",
       "graphite",

@@ -9,6 +9,7 @@
 @import url("chrome://browser/content/night/profiles.css");
 @import url("chrome://browser/content/night/together.css");
 @import url("chrome://browser/content/night/rail.css");
+@import url("chrome://browser/content/night/styles.css");
 :root[night-starting] { background: var(--night-background) !important; }
 :root[night-starting] :is(#navigator-toolbox, #browser) { visibility: hidden; }
 :root[night-browser] {

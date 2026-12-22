@@ -27,6 +27,32 @@ def run(binary, app_ini, output):
         browser.set_context('content')
         browser.navigate('about:preferences#appearance')
         wait_for(lambda: browser.execute_script("return document.querySelector('h1')?.textContent === 'Внешний вид';"))
+        for style, radius in [('minimal', '9px'), ('expressive', '20px'), ('classic', '12px')]:
+            browser.execute_script("document.querySelector('[data-style-choice='+arguments[0]+']').click();", script_args=[style])
+            wait_for(lambda: browser.execute_script("""
+              const active=document.querySelectorAll('[data-style-choice][aria-pressed=true]');
+              return active.length===1 && active[0].dataset.styleChoice===arguments[0] &&
+                document.documentElement.dataset.nightStyle===arguments[0];
+            """, script_args=[style]))
+            browser.set_context('chrome')
+            wait_for(lambda: browser.execute_script("""
+              const w=Services.wm.getMostRecentWindow('navigator:browser'),d=w.document;
+              const selected=d.querySelector('.night-tab[data-selected]');
+              return d.documentElement.dataset.nightStyle===arguments[0] && selected &&
+                w.getComputedStyle(selected).borderTopLeftRadius===arguments[1];
+            """, script_args=[style, radius]))
+            assert browser.execute_script('''
+              const w=Services.wm.getMostRecentWindow('navigator:browser'),d=w.document;
+              const button=d.getElementById('night-new-tab');
+              try {
+                Services.prefs.setIntPref('night.ui.sidebar-width',240);
+                return button.clientWidth>0 && button.scrollWidth<=button.clientWidth;
+              } finally {
+                Services.prefs.clearUserPref('night.ui.sidebar-width');
+              }
+            '''), style
+            (output / f'night-style-{style}.png').write_bytes(base64.b64decode(browser.screenshot()))
+            browser.set_context('content')
         for position, rail in [('top', True), ('top', False), ('sidebar', True), ('sidebar', False)]:
             browser.execute_script("document.querySelectorAll('.layout-grid button')[arguments[0]].click();", script_args=[2 * (position == "top") + rail])
             browser.set_context('chrome')
