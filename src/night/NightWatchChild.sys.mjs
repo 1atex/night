@@ -49,18 +49,18 @@ export class NightWatchChild extends JSWindowActorChild {
     if(event.type==='ratechange'){this.#nominalRate=this.#video?.playbackRate??null;sample=this.#sample();}
     if(sample?.ad||Date.now()<this.#quietUntil)return;
     if(this.#viewer)return;
-    const seeking=event.type==='seeking'||event.type==='seeked';
-    if (seeking && !this.#localSeek) this.#localSeek={serial:++this.#seekSerial,position:sample?.position,at:Date.now()};
-    else if(event.type==='seeking'&&this.#localSeek&&Math.abs(this.#localSeek.position-sample?.position)>.15)this.#localSeek={serial:++this.#seekSerial,position:sample?.position,at:Date.now()};
-    const control=seeking?event.type==='seeking'||!this.#video?.seeking&&this.#localSeek?.sent!==true:['play','pause','ratechange'].includes(event.type);
-    if (!this.#applying) {
+    const seeking = event.type === 'seeking';
+    if (seeking) {
+      this.#localSeek = {serial: ++this.#seekSerial, position: sample.position};
+    }
+    const control = seeking || ['play', 'pause', 'ratechange'].includes(event.type);
+    if (!this.#applying || seeking) {
       this.sendAsyncMessage('NightWatch:Media', {
         sample, event: seeking ? 'seeked' : event.type, control,
         seekSerial: this.#localSeek?.serial ?? null,
         sequence: control ? ++this.#controlSequence : null,
         baseControlRevision: this.#controlRevision, sourceRevision: this.#sourceRevision,
       });
-      if(seeking&&this.#localSeek)this.#localSeek.sent=true;
     }
   }
 

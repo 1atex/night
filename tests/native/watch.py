@@ -83,6 +83,15 @@ def run(binary,app_ini,output):
         RESOURCE_RELEASE.set()
         wait_for(lambda:abs(player(host)['time']-player(guest)['time'])<1.3,timeout=20)
         drift=abs(player(host)['time']-player(guest)['time']);assert drift<1.3,drift
+        def seek_count():
+            return async_chrome(host, """
+              const {NightTogether:T}=ChromeUtils.importESModule("resource:///modules/night/NightTogether.sys.mjs");
+              await T.watchSession.actor.sendQuery("NightWatch:Status");
+              return T.watchEvents.filter(e=>e.type==="control-queued"&&e.event==="seeked").length;
+            """)
+        before=seek_count()
+        content(host,'document.querySelector("video").dispatchEvent(new Event("seeked"));')
+        assert seek_count()==before, "A late seek completion generated another playback command"
         content(guest,'document.querySelector("video").classList.add("ad-showing");')
         wait_for(lambda:state(host)['room']['readiness']['hold'] is not None,timeout=10)
         wait_for(lambda:player(host)['paused'],timeout=10)
