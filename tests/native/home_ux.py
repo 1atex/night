@@ -48,6 +48,21 @@ def run(binary,app_ini,output):
         wait_for(lambda:content('return document.getElementById("home-island").hidden;'))
         click('night-new-tab')
         wait_for(lambda:content('return document.getElementById("home-island").hidden&&document.activeElement.id==="query";'))
+        pages=chrome("""
+          const {NightGlass,glassPage}=ChromeUtils.importESModule("resource:///modules/night/NightGlassParent.sys.mjs");
+          if (!s.glass) s.glass=new NightGlass(w,w.matchMedia("all"));
+          Services.prefs.setBoolPref("night.ui.glass-home",true);
+          return ["about:home","about:newtab","https://www.youtube.com/watch?v=123","https://youtube.com/embed/123",
+            "http://www.youtube.com/","https://youtube.com.example.org/","about:preferences"].map(url=>glassPage(Services.io.newURI(url)));
+        """)
+        assert pages==['home','home','youtube',None,None,None,None],pages
+        if chrome('return Services.appinfo.OS!=="WINNT" || d.documentElement.hasAttribute("night-glass");'):
+            wait_for(lambda:chrome('return d.documentElement.getAttribute("night-glass")==="home"&&w.gBrowser.selectedBrowser.hasAttribute("transparent");'))
+            wait_for(lambda:content('return !getComputedStyle(document.documentElement).backgroundImage.includes("blue-hour.webp");'))
+            shot('night-glass-home.png')
+        chrome('Services.prefs.setBoolPref("night.ui.glass-home",false);')
+        wait_for(lambda:chrome('return !d.documentElement.hasAttribute("night-glass")&&!w.gBrowser.selectedBrowser.hasAttribute("transparent");'))
+        wait_for(lambda:content('return getComputedStyle(document.documentElement).backgroundImage.includes("blue-hour.webp");'))
         chrome('Services.prefs.setStringPref("night.home.widgets",JSON.stringify(["clock","shortcuts","tabs","island"]));w.fixture=s.workspaces.newTab(arguments[0]);',f'http://127.0.0.1:{server.server_port}/page')
         wait_for(lambda:chrome('return w.fixture.label==="Project reference"&&!w.fixture.hasAttribute("busy");'))
         chrome('w.folder=s.workspaces.createFolder("Research");s.workspaces.move(w.fixture,s.workspaces.active,w.folder);')

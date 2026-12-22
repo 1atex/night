@@ -72,6 +72,10 @@ export class NightShell {
     this.workspaces = new NightWorkspaces(window);
     this.#build();
     this.toolbar = new NightToolbar(window);
+    if (Services.appinfo.OS === "WINNT") {
+      const {NightGlass} = ChromeUtils.importESModule("resource:///modules/night/NightGlassParent.sys.mjs");
+      this.glass = new NightGlass(window);
+    }
     Services.prefs.addObserver("night.ui.", this);
     this.observe();
     for (const event of EVENTS) window.addEventListener(event, this);
@@ -1007,6 +1011,7 @@ export class NightShell {
     this.#together.destroy();
     this.#profiles.destroy();
     this.#island.destroy();
+    this.glass?.destroy();
     this.toolbar.destroy();
     for (const event of EVENTS) this.#window.removeEventListener(event, this);
     this.#window.removeEventListener("keydown", this, true);

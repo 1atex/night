@@ -20,6 +20,16 @@ ChromeUtils.registerWindowActor("NightSurface", {
   ],
 });
 
+ChromeUtils.registerWindowActor("NightGlass", {
+  safeForUntrustedWebProcess: true,
+  parent: {esModuleURI: "resource:///modules/night/NightGlassParent.sys.mjs"},
+  child: {
+    esModuleURI: "resource:///modules/night/NightGlassChild.sys.mjs",
+    events: {pageshow: {}, pagehide: {}},
+  },
+  matches: ["about:home", "about:newtab", "https://youtube.com/*", "https://www.youtube.com/*"],
+});
+
 ChromeUtils.registerWindowActor("NightStart", {
   parent: { esModuleURI: "resource:///modules/night/NightStartParent.sys.mjs" },
   child: {

@@ -148,3 +148,15 @@
     & :is(#night-new-tab, #night-find-tab, #night-spaces button):active { transform: scale(.95); border-radius: 12px; }
   }
 }
+
+:root[night-browser][night-glass]:not([inDOMFullscreen]) {
+  background: #10121854 !important;
+  & body, & #browser, & #tabbrowser-tabbox, & #tabbrowser-tabpanels,
+  & #tabbrowser-tabpanels > .browserSidebarContainer, & .browserContainer, & .browserStack,
+  & browser[type="content"][transparent] {
+    background: transparent !important;
+  }
+  & #night-sidebar, & #navigator-toolbox, & #nav-bar {
+    background: color-mix(in srgb, var(--night-background) 86%, transparent) !important;
+  }
+}

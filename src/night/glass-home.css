@@ -1,0 +1,5 @@
+:root {
+  background: linear-gradient(150deg, #0d121b33, #10131d66) !important;
+  --glass: #10131bcc !important;
+}
+.home-time { text-shadow: 0 2px 14px #0006 !important; }

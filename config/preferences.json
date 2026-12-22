@@ -64,6 +64,8 @@
   "app.update.auto": false,
   "night.ui.palette": "night",
   "night.ui.style": "classic",
+  "night.ui.glass-home": false,
+  "night.ui.glass-youtube": false,
   "night.ui.density": "comfortable",
   "night.ui.sidebar-width": 280,
   "night.ui.tab-rail": false,

@@ -212,6 +212,12 @@ window.addEventListener(
         grid.append(swatch);
       }
       themes.append(grid);
+      if (Services.appinfo.OS === "WINNT") {
+        const glass = card("Размытие за окном");
+        toggle(glass, "Главная", "Вместо обоев видны размытые окна позади Night.", "night.ui.glass-home");
+        toggle(glass, "YouTube", "Только фон страницы. Плеер остаётся непрозрачным.", "night.ui.glass-youtube");
+        glass.append(element("p", "Экспериментально. Нужна Windows 11 22H2 или новее с включёнными эффектами прозрачности.", {class: "glass-note"}));
+      }
       const layout = card("Интерфейс");
       const layouts = element("div", "", {
         class: "theme-grid layout-grid", role: "group", "aria-label": "Вид окна",

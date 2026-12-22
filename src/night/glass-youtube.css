@@ -1,0 +1,11 @@
+:root:not(:fullscreen) {
+  background: rgb(250 250 252 / .77) !important;
+}
+:root[dark]:not(:fullscreen) {
+  background: rgb(15 15 18 / .59) !important;
+}
+:root:not(:fullscreen) :is(body, ytd-app, ytd-page-manager, ytd-watch-flexy, ytd-browse, ytd-search, ytd-rich-grid-renderer) {
+  background: transparent !important;
+}
+:root:not(:fullscreen) ytd-watch-flexy #cinematics { display: none !important; }
+:root:not(:fullscreen) :is(#movie_player, #player-container, ytd-player) { background-color: black !important; }

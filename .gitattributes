@@ -13,3 +13,5 @@ Caddyfile text eol=lf
 *.sh text eol=lf
 *.webm binary
 *.patch text eol=lf
+
+*.woff2 binary
