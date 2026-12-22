@@ -110,7 +110,10 @@ def package(runtime, output, archive, platform, source_build=False):
         if newtab + name not in browser:
             raise ValueError("Firefox new-tab integration point changed")
         browser[newtab + name] = (source / "start.html").read_bytes()
-    browser[newtab + "night-theme.css"] = (source / "theme.css").read_bytes()
+    for font in (source / "fonts").glob("*.woff2"):
+        browser[newtab + "fonts/" + font.name] = font.read_bytes()
+    browser[newtab + "night-theme.css"] = (source / "theme.css").read_bytes().replace(
+        b"chrome://browser/content/night/fonts/", b"resource://newtab/prerendered/fonts/")
     browser[newtab + "night-start.css"] = (source / "start.css").read_bytes()
     browser[newtab + "blue-hour.webp"] = (source / "blue-hour.webp").read_bytes()
     browser[newtab + "night-start.js"] = (source / "start.js").read_bytes()

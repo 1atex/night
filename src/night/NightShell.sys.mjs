@@ -9,6 +9,13 @@ import {internalPage} from "resource:///modules/night/InternalPages.mjs";
 import {NightTogetherView} from "resource:///modules/night/NightTogetherView.sys.mjs";
 import {NightProfilesView} from "resource:///modules/night/NightProfilesView.sys.mjs";
 
+const SPACE_ICONS = new Map([
+  ["", ["space", "Слои"]], ["🌙", ["moon", "Луна"]], ["💻", ["code", "Код"]], ["🧪", ["flask", "Лаборатория"]],
+  ["🎮", ["game", "Игры"]], ["🎧", ["headphones", "Музыка"]], ["📚", ["book", "Чтение"]], ["💼", ["case", "Работа"]],
+  ["🏠", ["house", "Дом"]], ["🦊", ["fox", "Лиса"]], ["🐇", ["rabbit", "Кролик"]], ["⚡", ["flash", "Молния"]],
+  ["🎬", ["film", "Фильмы"]], ["🛰️", ["orbit", "Орбита"]], ["🛠️", ["settings", "Инструменты"]], ["✨", ["spark", "Искра"]],
+]);
+const spaceIcon = item => (SPACE_ICONS.get(item.emoji) ?? SPACE_ICONS.get(""))[0];
 const XHTML = "http://www.w3.org/1999/xhtml";
 const setText = (node, value) => { if (node.textContent !== value) node.textContent = value; };
 const setAttribute = (node, name, value) => { if (node.getAttribute(name) !== value) node.setAttribute(name, value); };
@@ -460,27 +467,31 @@ export class NightShell {
     if (restore) anchor?.focus({preventScroll: true});
   }
 
-  #showMenu(anchor, actions, emojis = false) {
+  #showMenu(anchor, actions, picker = false) {
     this.#closeMenu();
     this.#menuAnchor = anchor;
     const menu = this.#menu = this.#element("div", "", {
       id: "night-context-menu", role: "menu",
       "aria-label": anchor.getAttribute("aria-label") || "Действия",
     });
-    if (emojis) menu.classList.add("night-emoji-picker");
+    if (picker) menu.classList.add("night-icon-picker");
     for (const [label, action, icon, section] of actions) {
-      const item = this.#button(label, emojis && label === "×" ? "Без эмодзи" : label, () => {
+      const item = this.#button(picker ? "" : label, label, () => {
         this.#closeMenu();
         return action();
       }, {role: "menuitem"});
       if (icon) item.style.setProperty("--item-icon", "url(chrome://browser/content/night/icons/" + icon + ".svg)");
-      if (section) item.dataset.section = section;
+      if (picker) {
+        item.setAttribute("role", "menuitemradio");
+        item.setAttribute("aria-checked", String(section === "selected"));
+        item.title = label;
+      } else if (section) item.dataset.section = section;
       menu.append(item);
     }
     menu.addEventListener("keydown", event => {
       const buttons = [...menu.children];
       const index = buttons.indexOf(event.target);
-      const step = emojis ? 4 : 1;
+      const step = picker ? 4 : 1;
       const moves = {ArrowDown: step, ArrowUp: -step, ArrowLeft: -1, ArrowRight: 1, Home: -index, End: buttons.length - 1 - index};
       if (event.key === "Tab") { this.#closeMenu(true); return; }
       if (!Object.hasOwn(moves, event.key)) return;
@@ -499,14 +510,15 @@ export class NightShell {
     this.#animate(menu, [{opacity: 0, transform: "translateY(-4px) scale(.98)"}, {opacity: 1, transform: "none"}], 145);
   }
 
-  #emojiPicker(anchor) {
-    const choices = ["×","🌙","💻","🧪","🎮","🎧","📚","💼","🏠","🦊","🐇","⚡","🎬","🛰️","🛠️","✨"];
-    this.#showMenu(anchor, choices.map(icon => [icon, () => this.workspaces.setEmoji(icon === "×" ? "" : icon)]), true);
+  #iconPicker(anchor) {
+    const current = spaceIcon(this.workspaces.items.find(item => item.id === this.workspaces.active));
+    this.#showMenu(anchor, Array.from(SPACE_ICONS, ([key, [icon, label]]) =>
+      [label, () => this.workspaces.setEmoji(key), icon, current === icon ? "selected" : ""]), true);
   }
 
   #workspaceMenu(anchor) {
     this.#showMenu(anchor, [
-      ["Выбрать эмодзи", () => this.#emojiPicker(anchor), "smile"],
+      ["Значок пространства", () => this.#iconPicker(anchor), "space"],
       ["Новая папка", () => this.#prompt("Название папки", "", name => this.workspaces.createFolder(name)), "folder"],
       [
         "Переименовать",
@@ -781,8 +793,9 @@ export class NightShell {
         if (item.id === this.workspaces.active) this.#spacePicker(event.currentTarget);
         else this.workspaces.switchTo(item.id);
       }, {"data-space": item.id, "aria-pressed": String(item.id === active)});
-      const mark = item.emoji || (items.length === 1 ? "" : Array.from(item.name)[0]?.toUpperCase());
-      button.append(this.#element("span", mark, {class: "night-space-icon", "aria-hidden": "true"}),
+      const mark = this.#element("span", "", {class: "night-space-icon", "aria-hidden": "true"});
+      mark.style.setProperty("--glyph", "url(chrome://browser/content/night/icons/" + spaceIcon(item) + ".svg)");
+      button.append(mark,
         this.#element("span", item.name, {class: "night-space-name"}));
       if (item.id === active) button.setAttribute("aria-haspopup", "menu");
       this.#spaces.append(button);
@@ -799,9 +812,9 @@ export class NightShell {
   #spacePicker(anchor) {
     this.#showMenu(anchor, [
       ...this.workspaces.items.map(item => [
-        [item.emoji, item.name].filter(Boolean).join(" "),
+        item.name,
         () => this.workspaces.switchTo(item.id),
-        item.id === this.workspaces.active ? "check" : "tabs",
+        item.id === this.workspaces.active ? "check" : spaceIcon(item),
       ]),
       ["Создать пространство", () => this.#newSpace(), "plus", "group"],
       ["Настроить пространство", () => this.#workspaceMenu(anchor), "settings"],

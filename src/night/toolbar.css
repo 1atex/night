@@ -393,6 +393,7 @@
   .urlbarView-row { border-radius: 12px; }
   .urlbarView-title { font-size: 14px; }
 }
+#urlbar-input, #night-address-page, .urlbarView-row-inner { font-family: var(--night-font) !important; }
 :root[night-sidebar-navigation] #browser::after {
   content: "";
   position: absolute;

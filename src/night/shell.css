@@ -53,7 +53,8 @@
   display: flex;
   flex-direction: column;
   color: var(--night-text);
-  font: 13px var(--night-font);
+  font: 440 13px var(--night-font);
+  letter-spacing: -.012em;
   overflow: hidden;
 }
 #night-sidebar * { box-sizing: border-box; }
@@ -113,7 +114,7 @@
 }
 .night-tab .night-tab-main:hover { background: transparent !important; }
 .night-tab-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--night-secondary); }
-.night-tab[data-selected] .night-tab-title { color: var(--night-text); font-weight: 600; }
+.night-tab[data-selected] .night-tab-title { color: var(--night-text); font-weight: 560; }
 .night-tab[data-sleeping] .night-tab-title { color: var(--night-secondary); }
 .night-tab[data-sleeping] .night-tab-icon { opacity: .86; filter: contrast(.55) brightness(1.48); }
 .night-tab[data-sleeping] .night-tab-state { padding: 2px 6px; border: 1px solid var(--night-line); border-radius: var(--night-pill); color: var(--night-secondary); font-size: 9px; }
@@ -273,7 +274,7 @@
   color: var(--night-text);
   overflow-wrap: anywhere;
 }
-#night-context-menu:not(.night-emoji-picker) button::before {
+#night-context-menu button::before {
   content: "";
   width: 16px;
   height: 16px;
@@ -285,8 +286,10 @@
 #night-context-menu button[data-section] { margin-top: 7px; }
 #night-context-menu button[data-section="danger"] { color: #ffb5af; }
 #night-context-menu button:is(:hover, :focus-visible) { background: var(--night-hover); }
-#night-context-menu.night-emoji-picker { display: grid; grid-template-columns: repeat(4, 38px); gap: 4px; }
-#night-context-menu.night-emoji-picker button { justify-content: center; padding: 0; font: 20px "Segoe UI Emoji", system-ui; }
+#night-context-menu.night-icon-picker { display: grid; grid-template-columns: repeat(4, 38px); gap: 4px; }
+#night-context-menu.night-icon-picker button { justify-content: center; padding: 0; }
+#night-context-menu.night-icon-picker button::before { width: 19px; height: 19px; }
+#night-context-menu.night-icon-picker button[aria-checked="true"] { color: var(--night-accent); background: var(--night-selected); }
 :root:is([night-sidebar-collapsed], [inFullscreen], [inDOMFullscreen]) #night-sidebar { display: none; }
 :root[night-sidebar-collapsed] { --night-sidebar-width: 0px !important; }
 :root[inDOMFullscreen] #browser { padding: 0; }

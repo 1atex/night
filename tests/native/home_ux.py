@@ -29,6 +29,10 @@ def run(binary,app_ini,output):
         b.start_session();b.set_window_rect(width=1280,height=900);wait_for(lambda:chrome('return !!s;'))
         click('night-new-tab')
         wait_for(lambda:content('return document.activeElement?.id==="query";'))
+        wait_for(lambda:content("""return [...document.fonts].filter(f=>f.family.includes("Night Inter")&&f.status==="loaded").length>=2;"""))
+        wait_for(lambda:chrome("""return [...d.fonts].filter(f=>f.family.includes("Night Inter")&&f.status==="loaded").length>=2;"""))
+        assert chrome("""const btn=d.getElementById("night-profile-button");
+          return !btn.textContent && btn.querySelector(".night-avatar-symbol")?.style.maskImage.includes("/portrait.svg");""")
         for style, height in [('minimal', 48), ('expressive', 62), ('classic', 56)]:
             chrome('Services.prefs.setStringPref("night.ui.style",arguments[0]);',style)
             wait_for(lambda:content("""
@@ -47,6 +51,14 @@ def run(binary,app_ini,output):
         chrome('Services.prefs.setStringPref("night.home.widgets",JSON.stringify(["clock","shortcuts","tabs","island"]));w.fixture=s.workspaces.newTab(arguments[0]);',f'http://127.0.0.1:{server.server_port}/page')
         wait_for(lambda:chrome('return w.fixture.label==="Project reference"&&!w.fixture.hasAttribute("busy");'))
         chrome('w.folder=s.workspaces.createFolder("Research");s.workspaces.move(w.fixture,s.workspaces.active,w.folder);')
+        click('night-space-options')
+        chrome('d.querySelector("#night-context-menu button").click();')
+        wait_for(lambda:chrome('return d.querySelectorAll(".night-icon-picker [role=menuitemradio]").length===16;'))
+        chrome("""d.querySelector('.night-icon-picker [title="Музыка"]').click();""")
+        wait_for(lambda:chrome("""
+          const mark=d.querySelector('#night-spaces [aria-pressed=true] .night-space-icon');
+          return !mark.textContent && w.getComputedStyle(mark,"::before").maskImage.includes("headphones.svg");
+        """))
         click('night-workspace-collapse')
         wait_for(lambda:chrome('return s.workspaces.collapsed&&d.getElementById("night-folder-tree").getBoundingClientRect().height===0&&d.getElementById("night-tab-list").getBoundingClientRect().height===0;'))
         assert chrome('const {SessionStore}=ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs");const state=JSON.parse(SessionStore.getCustomWindowValue(w,"night-workspaces"));return state.items.find(item=>item.id===state.active).collapsed&&w.gBrowser.selectedTab===w.fixture;')

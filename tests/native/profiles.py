@@ -66,7 +66,7 @@ def run(package,output):
             b.set_context('content');b.navigate('about:preferences#accounts')
             wait_for(lambda:content(b,'return !!document.querySelector(`[data-profile-editor="${arguments[0]}"]`);',id))
             content(b,'const editor=document.querySelector(`[data-profile-editor="${arguments[0]}"]`);[...editor.previousElementSibling.querySelectorAll("button")].find(b=>b.textContent==="Настроить").click();editor.querySelector("input").value="Рабочий";editor.querySelectorAll("select")[0].value="sky";editor.querySelectorAll("select")[1].value="☾";[...editor.querySelectorAll("button")].find(b=>b.textContent==="Сохранить профиль").click();',id)
-            wait_for(lambda:chrome(b,'return d.getElementById("night-profile-button").textContent==="☾";'))
+            wait_for(lambda:chrome(b,'return d.querySelector("#night-profile-button .night-avatar-symbol")?.style.maskImage.includes("/moon.svg");'))
             b.set_context('content');b.navigate(url+'/work')
             assert content(b,'return document.cookie;')==''
             assert content(b,"return localStorage.getItem('account');") is None

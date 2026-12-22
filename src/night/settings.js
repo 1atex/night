@@ -203,7 +203,7 @@ window.addEventListener(
             key === "night"
               ? "Тёмный серо-синий"
               : key === "graphite"
-              ? "Нейтральный серый"
+              ? "Тёплый серый"
               : key === "midnight"
                 ? "Холоднее и глубже"
                 : "Мягкий серый",
@@ -924,13 +924,13 @@ window.addEventListener(
         if (NightProfiles.context.managed) {
           controls.append(button("Настроить", () => { editor.hidden = !editor.hidden; }));
           const editor = element("div", "", {class: "profile-editor", hidden: "", "data-profile-editor": item.id});
-          const {PROFILE_COLORS, PROFILE_ICONS, profileBadge} = ChromeUtils.importESModule("resource:///modules/night/ProfileModel.mjs");
-          const preview = element("span", profileBadge(item), {class: "profile-badge", "aria-hidden": "true"});
+          const {PROFILE_COLORS, PROFILE_ICONS, badgeLabel, profileBadge} = ChromeUtils.importESModule("resource:///modules/night/ProfileModel.mjs");
+          const preview = element("span", "", {class: "profile-badge", "aria-hidden": "true"});
           const name = element("input", "", {value: item.name, maxlength: "40", "aria-label": "Название профиля"});
           const color = element("select", "", {"aria-label": "Цвет значка"}), icon = element("select", "", {"aria-label": "Значок профиля"});
           const titles = {moon: "Лунный", violet: "Сиреневый", sky: "Голубой", jade: "Мятный", amber: "Янтарный", rose: "Розовый"};
           for (const key of Object.keys(PROFILE_COLORS)) color.append(element("option", titles[key], {value: key}));
-          for (const key of PROFILE_ICONS) icon.append(element("option", key === "initial" ? "Первая буква" : key, {value: key}));
+          for (const key of PROFILE_ICONS) icon.append(element("option", badgeLabel(key), {value: key}));
           color.value = item.color; icon.value = item.icon;
           let avatar=item.avatar??null;
           const update = () => { NightAvatar.render(preview,avatar,profileBadge({name:name.value||"П",icon:icon.value})); preview.style.setProperty("--profile-color", PROFILE_COLORS[color.value]); };
@@ -1038,11 +1038,11 @@ window.addEventListener(
       const friend = element("input", "", {placeholder: "ID друга", maxlength: "16", "aria-label": "ID друга"});
       section.append(friend, button("Добавить друга", async () => { await NightTogether.action({type: "friend-request", id: friend.value.trim().toLowerCase()}); await refresh(); }));
       const personal = card("Как тебя видят друзья", "Имя, цвет и значок видны друзьям и участникам комнаты. ID остаётся прежним.");
-      const {PROFILE_COLORS, PROFILE_ICONS, profileBadge} = ChromeUtils.importESModule("resource:///modules/night/ProfileModel.mjs");
+      const {PROFILE_COLORS, PROFILE_ICONS, badgeLabel, profileBadge} = ChromeUtils.importESModule("resource:///modules/night/ProfileModel.mjs");
       const name = element("input", "", {id: "together-profile-name", maxlength: "40", "aria-label": "Имя для друзей"});
       const color = element("select", "", {id: "together-profile-color", "aria-label": "Цвет профиля"}), icon = element("select", "", {id: "together-profile-icon", "aria-label": "Значок профиля"});
       for (const [value, title] of [["moon", "Лунный"], ["violet", "Сиреневый"], ["sky", "Голубой"], ["jade", "Мятный"], ["amber", "Янтарный"], ["rose", "Розовый"]]) color.append(element("option", title, {value}));
-      for (const value of PROFILE_ICONS) icon.append(element("option", value === "initial" ? "Первая буква" : value, {value}));
+      for (const value of PROFILE_ICONS) icon.append(element("option", badgeLabel(value), {value}));
       const preview = element("span", "", {class: "profile-badge", "aria-hidden": "true"});
       let friendPhoto=null;
       const updatePreview = () => { NightAvatar.render(preview,friendPhoto,profileBadge({name:name.value||"П",icon:icon.value})); preview.style.setProperty("--profile-color", PROFILE_COLORS[color.value] ?? PROFILE_COLORS.moon); };
@@ -1078,7 +1078,7 @@ window.addEventListener(
           snapshot = nextSnapshot;
           list.replaceChildren(); roomBody.replaceChildren();
           const label = id => state.people?.[id]?.name || id;
-          const badge = item => { const value = element("span", profileBadge(item), {class: "profile-badge", "aria-hidden": "true"});NightAvatar.render(value,friendAvatarURL(NightTogether.endpoint??Services.prefs.getStringPref("night.together.server","https://browser.night-watchers.com"),item.avatar),profileBadge(item)); value.style.setProperty("--profile-color", PROFILE_COLORS[item.color] ?? PROFILE_COLORS.moon); return value; };
+          const badge = item => { const value = element("span", "", {class: "profile-badge", "aria-hidden": "true"});NightAvatar.render(value,friendAvatarURL(NightTogether.endpoint??Services.prefs.getStringPref("night.together.server","https://browser.night-watchers.com"),item.avatar),profileBadge(item)); value.style.setProperty("--profile-color", PROFILE_COLORS[item.color] ?? PROFILE_COLORS.moon); return value; };
           for (const id of state.incoming) row(list, "Запрос от " + label(id), id, (() => { const actions = element("div", "", {class: "profile-actions"}); actions.append(button("Принять", () => action({type: "friend-accept", id})), button("Отклонить", () => action({type: "friend-decline", id}))); return actions; })());
           for (const id of state.outgoing) row(list, label(id), "Ожидаем подтверждения · " + id, button("Отменить", () => action({type: "friend-decline", id})));
           for (const item of state.friends) {

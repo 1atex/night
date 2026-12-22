@@ -65,7 +65,7 @@
 }
 .night-menu-body kbd {
   color: var(--night-muted);
-  font: 10px "Segoe UI", system-ui, sans-serif;
+  font: 10px var(--night-font);
 }
 .night-menu-windows {
   display: flex;

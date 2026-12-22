@@ -31,8 +31,8 @@ button:hover { background-color: var(--night-hover); }
 :focus-visible { outline: 2px solid var(--night-accent); outline-offset: 3px; }
 svg { width: 20px; height: 20px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .home-time { display: flex; flex-direction: column; align-items: center; gap: 7px; margin-bottom: clamp(20px, 4vh, 40px); text-shadow: 0 2px 18px #06142636; }
-.clock { order: -1; font: 350 clamp(58px, min(15vw, 11vh), 98px)/1 "Segoe UI Variable Display", var(--night-font); letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
-.date { font-size: 15px; line-height: 1.5; color: #ffffffe0; }
+.clock { order: -1; font: 350 clamp(58px, min(15vw, 11vh), 98px)/1 var(--night-font); letter-spacing: -.057em; font-variant-numeric: tabular-nums; }
+.date { font-size: 14px; line-height: 1.5; color: #ffffffe0; }
 .home-search { position: relative; }
 #home-search-form {
   display: flex;
@@ -178,7 +178,7 @@ nav a:hover .tile-icon, .home-add-link:not(:only-child):hover::before { backgrou
 }
 
 :root[data-night-style="minimal"] {
-  & .clock { font-weight: 300; }
+  & .clock { font-weight: 310; }
   & .home-search { width: min(100%, 500px); margin-inline: auto; }
   & #home-search-form {
     height: 48px;
@@ -194,7 +194,7 @@ nav a:hover .tile-icon, .home-add-link:not(:only-child):hover::before { backgrou
   & .home-widget { border-radius: 14px; }
 }
 :root[data-night-style="expressive"] {
-  & .clock { font-weight: 650; letter-spacing: -.065em; }
+  & .clock { font-weight: 560; letter-spacing: -.055em; }
   & .date { font-weight: 550; }
   & #home-search-form {
     color: var(--night-secondary);
