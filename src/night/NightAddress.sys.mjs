@@ -106,9 +106,11 @@ export class NightAddress {
 
   handleEvent(event) {
     if (event.type === "keydown") {
-      const key = event.key.toLowerCase();
+      const key = ({KeyK: "k", KeyL: "l", KeyD: "d"})[event.code] ?? event.key.toLowerCase();
       if (((event.ctrlKey || event.metaKey) && ["l", "k"].includes(key)) ||
           (event.altKey && key === "d") || event.key === "F6") {
+        if (this.#window.document.documentElement.hasAttribute("night-sidebar-navigation"))
+          this.#window.gNightBrowser.shell.edge.show();
         this.#bar.setAttribute("night-address-editing", "true");
         this.#timer = this.#window.setTimeout(() => { if (this.#window.gURLBar.focused) this.#expand(); }, 0);
       }
