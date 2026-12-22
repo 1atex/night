@@ -93,12 +93,16 @@ export function convertZenSession(session = {}, sidebar = {}, legacy = {}) {
             const primary = original._zenIsActiveTab ? original : tab;
             const secondary = primary === original ? tab : original;
             tabs[offset] = { ...secondary, ...primary };
-            if (!validIcon(primary.image) && validIcon(secondary.image)) tabs[offset].image = secondary.image;
             if (!savedTabEntry(primary)?.url || /^about:(blank|newtab)$/.test(savedTabEntry(primary).url))
               if (savedTabEntry(secondary)?.url && !/^about:(blank|newtab)$/.test(savedTabEntry(secondary).url)) {
                 tabs[offset].entries = secondary.entries;
                 tabs[offset].index = secondary.index;
               }
+            const page = savedTabEntry(tabs[offset])?.url;
+            const match = [primary, secondary].find(candidate =>
+              savedTabEntry(candidate)?.url === page && validIcon(candidate.image));
+            if (match) tabs[offset].image = match.image;
+            else delete tabs[offset].image;
           }
         }
         for (const pin of legacy.pins ?? []) {
@@ -183,7 +187,14 @@ export function convertZenSession(session = {}, sidebar = {}, legacy = {}) {
         if (parent && !tab.pinned) tab.extData["night-folder"] = parent.id;
         if ((source.pinned || parent) && !tab.pinned) tab.extData["night-pinned"] = "true";
         if (source.zenStaticLabel) tab.extData["night-title"] = String(source.zenStaticLabel).slice(0, 200);
-        if (validIcon(source.image)) tab.extData["night-favicon"] = source.image;
+        const page = savedTabEntry(tab)?.url;
+        if (page && validIcon(source.image)) {
+          tab.extData["night-favicon"] = source.image;
+          tab.extData["night-favicon-page"] = page;
+        } else {
+          delete tab.extData["night-favicon"];
+          delete tab.extData["night-favicon-page"];
+        }
         if (source === selectedSource || (selectedSource?.zenSyncId && source.zenSyncId === selectedSource.zenSyncId)) selected = converted.length + 1;
         converted.push(tab);
         count++;

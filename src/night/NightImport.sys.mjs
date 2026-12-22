@@ -337,7 +337,7 @@ export const NightImport = {
     for (const [tab, imported] of matches) {
       if (tab.pinned && !imported.pinned) window.gBrowser.unpinTab(tab);
       if (!tab.pinned && imported.pinned) window.gBrowser.pinTab(tab);
-      for (const key of ["night-workspace", "night-folder", "night-pinned", "night-title", "night-favicon", "night-order", "night-node"])
+      for (const key of ["night-workspace", "night-folder", "night-pinned", "night-title", "night-favicon", "night-favicon-page", "night-order", "night-node"])
         if (imported.extData?.[key]) SessionStore.setCustomTabValue(tab, key, imported.extData[key]);
         else SessionStore.deleteCustomTabValue(tab, key);
     }

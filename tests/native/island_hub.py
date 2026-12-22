@@ -118,7 +118,7 @@ $b=New-Object Drawing.Bitmap(($r.r-$r.l),($r.b-$r.t));$g=[Drawing.Graphics]::Fro
           const space=s.create('Research'),parent=s.createFolder('Projects'),child=s.createFolder('Nested',parent);
           const {SessionStore}=ChromeUtils.importESModule('moz-src:///browser/components/sessionstore/SessionStore.sys.mjs');
           w.hubSleep=w.gBrowser.addTab('about:blank',{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal(),skipLoad:true});
-          SessionStore.setTabState(w.hubSleep,JSON.stringify({entries:[{url:arguments[0]+'/sleep',title:'Sleeping research'}],index:1,extData:{'night-workspace':space,'night-folder':child,'night-favicon':arguments[1]}}));
+          SessionStore.setTabState(w.hubSleep,JSON.stringify({entries:[{url:arguments[0]+'/sleep',title:'Sleeping research'}],index:1,extData:{'night-workspace':space,'night-folder':child,'night-favicon':arguments[1],'night-favicon-page':arguments[0]+'/sleep'}}));
           s.switchTo('personal',w.hubOriginal);''',[origin,ICON])
         wait_for(lambda:chrome('return w.hubSleep.hasAttribute("pending");'))
         query('Sleeping')

@@ -1,3 +1,4 @@
+import {tabIcon} from "resource:///modules/night/NightFavicon.sys.mjs";
 import {homeWidgets, homeLinks, homeGradient} from "resource:///modules/night/HomeModel.mjs";
 import {NightIsland} from "resource:///modules/night/NightIsland.sys.mjs";
 import {PrivateBrowsingUtils} from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
@@ -66,7 +67,9 @@ export class NightHome {
       for (const tab of items) tab.hasAttribute("pending") ? sleeping++ : loaded++;
       tabs = items.sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 3).map(tab => {
         const id = tab.linkedPanel; this.#tabs.set(id, tab);
-        return {id, icon: /^data:/.test(tab.image ?? "") ? tab.image : this.#icon(tab.linkedBrowser.currentURI.spec), title: tab.label.slice(0, 120), sleeping: tab.hasAttribute("pending")};
+        const url = tab.linkedBrowser.currentURI.spec;
+        const source = tabIcon(tab, url);
+        return {id, icon: source?.startsWith("data:image/") ? source : this.#icon(url), title: tab.label.slice(0, 120), sleeping: tab.hasAttribute("pending")};
       });
     }
     const data = {enabled, links: links.map(link => ({...link, icon: this.#icon(link.url)})), gradient, tabs, loaded, sleeping, workspace: spaces?.items.find(item => item.id === spaces.active)?.name ?? "Вкладки",

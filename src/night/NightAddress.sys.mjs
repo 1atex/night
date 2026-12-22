@@ -1,8 +1,15 @@
-import { SessionStore } from "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs";
-import { validIcon } from "resource:///modules/night/WorkspaceModel.mjs";
+import { displayIcon, loadIcon } from "resource:///modules/night/NightFavicon.sys.mjs";
 import {internalPage} from "resource:///modules/night/InternalPages.mjs";
 
 const ICONS = "chrome://browser/content/night/icons/";
+
+function docIcon(doc) {
+  const image = doc.createElementNS("http://www.w3.org/1999/xhtml", "img");
+  image.id = "night-address-icon";
+  image.alt = "";
+  image.setAttribute("aria-hidden", "true");
+  return image;
+}
 
 export class NightAddress {
   #window;
@@ -57,11 +64,7 @@ export class NightAddress {
   constructor(window) {
     this.#window = window;
     const doc = window.document;
-    this.#icon = doc.createElementNS("http://www.w3.org/1999/xhtml", "img");
-    this.#icon.id = "night-address-icon";
-    this.#icon.alt = "";
-    this.#icon.setAttribute("aria-hidden", "true");
-    this.#icon.addEventListener("error", this);
+    this.#icon = docIcon(doc);
     this.#bar = doc.getElementById("urlbar");
     for (const type of ["pointerdown", "input", "focusin", "focusout"]) this.#bar.addEventListener(type, this);
     window.addEventListener("keydown", this, true);
@@ -126,9 +129,6 @@ export class NightAddress {
           if (!this.#bar.contains(this.#window.document.activeElement)) this.#collapse();
         }, 0);
       }
-    } else if (event.type === "error") {
-      if (this.#icon.getAttribute("src") !== ICONS + "globe.svg")
-        this.#icon.src = ICONS + "globe.svg";
     } else if (event.type === "TabSelect" || event.target === this.#window.gBrowser.selectedTab) {
       if (event.type === "TabSelect") this.#collapse();
       this.update();
@@ -176,14 +176,12 @@ export class NightAddress {
     const page = url === "chrome://browser/content/night/welcome.xhtml" ? "Первый запуск" : internal?.[0] ?? domain;
     if (this.#label.textContent !== page) this.#label.textContent = page;
     this.#bar.toggleAttribute("night-internal-page", !!page && !domain);
-    const saved = [tab.getAttribute("image"), SessionStore.getCustomTabValue(tab, "night-favicon")].find(validIcon);
-    const source = internal ? ICONS + internal[1] + ".svg" : saved ||
-      (url.startsWith("about:preferences") ? ICONS + "settings.svg" :
-       url === "about:blank" ? ICONS + "search.svg" :
-       /^https?:/.test(url) ? "page-icon:" + url : ICONS + "globe.svg");
+    const source = displayIcon(tab, url, internal?.[1] ?? (url === "about:blank" ? "search" : null));
     if (source !== this.#source) {
       this.#source = source;
-      this.#icon.src = source;
+      const next = docIcon(this.#window.document);
+      this.#icon.replaceWith(loadIcon(next, source));
+      this.#icon = next;
     }
   }
 
@@ -197,7 +195,6 @@ export class NightAddress {
     this.#window.removeEventListener("keydown", this, true);
     this.#window.gBrowser.removeProgressListener(this.#progress);
     this.#bar.removeAttribute("night-domain");
-    this.#icon.removeEventListener("error", this);
     this.#icon.remove();
     this.#label.remove();
     this.#popup.remove();

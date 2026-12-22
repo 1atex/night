@@ -1,5 +1,5 @@
 import {PrivateBrowsingUtils} from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
-import {SessionStore} from "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs";
+import {tabIcon} from "resource:///modules/night/NightFavicon.sys.mjs";
 import {PlacesUtils} from "resource://gre/modules/PlacesUtils.sys.mjs";
 import {setTimeout, clearTimeout} from "resource://gre/modules/Timer.sys.mjs";
 import {HUB_CAPABILITIES, cleanText, findTabs, validHubCommand, webURL} from "resource:///modules/night/IslandHub.mjs";
@@ -97,8 +97,8 @@ export const NightIslandHub = {
   },
   async icon(item) {
     try {
-      let source = item.tab.getAttribute("image") || SessionStore.getCustomTabValue(item.tab, "night-favicon");
-      if (!source?.startsWith("data:image/")) {
+      let source = tabIcon(item.tab, item.url);
+      if (!source?.startsWith("data:image/") && !source?.startsWith("moz-remote-image:")) {
         const cached = await PlacesUtils.favicons.getFaviconForPage(Services.io.newURI(item.url), 16);
         source = cached?.dataURI?.spec ?? "";
       }

@@ -209,3 +209,19 @@ test("retains legacy nested folder parent, collapse and named pin metadata", () 
   assert.equal(window.tabs[0].extData["night-folder"], "b");
   assert.equal(window.tabs[0].extData["night-title"], "Custom title");
 });
+
+test("matches the Zen icon to the actual history entry when merging duplicate tabs", () => {
+  const icon = "data:image/png;base64,AAAA";
+  const page = "https://docs.example.test/guide";
+  const active = {zenSyncId: "shared", _zenIsActiveTab: true, entries: [{url: page}, {url: "https://search.test/"}], index: 1};
+  const merged = url => convertZenSession(
+    {windows: [{tabs: [active]}]},
+    {tabs: [{zenSyncId: "shared", entries: [{url}], image: icon}]},
+  ).session.windows[0].tabs[0];
+  const other = merged("https://search.test/");
+  assert.equal(other.image, undefined);
+  assert.equal(other.extData["night-favicon"], undefined);
+  const same = merged(page);
+  assert.equal(same.extData["night-favicon-page"], page);
+  assert.equal(same.extData["night-favicon"], icon);
+});

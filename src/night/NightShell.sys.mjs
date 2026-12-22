@@ -4,7 +4,7 @@ import {NightIslandView} from "resource:///modules/night/NightIslandView.sys.mjs
 import { NightToolbar } from "resource:///modules/night/NightToolbar.sys.mjs";
 
 import { SessionStore } from "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs";
-import { validIcon } from "resource:///modules/night/WorkspaceModel.mjs";
+import { displayIcon, loadIcon } from "resource:///modules/night/NightFavicon.sys.mjs";
 import {internalPage} from "resource:///modules/night/InternalPages.mjs";
 import {NightTogetherView} from "resource:///modules/night/NightTogetherView.sys.mjs";
 import {NightProfilesView} from "resource:///modules/night/NightProfilesView.sys.mjs";
@@ -745,18 +745,10 @@ export class NightShell {
     setAttribute(main, "title", tooltip);
     setAttribute(main, "aria-label", tooltip);
     setText(title, label);
-    const live = tab.getAttribute("image");
-    if (validIcon(live) && SessionStore.getCustomTabValue(tab, "night-favicon") !== live)
-      SessionStore.setCustomTabValue(tab, "night-favicon", live);
-    const image = internal
-      ? `chrome://browser/content/night/icons/${internal[1]}.svg`
-      : validIcon(live) ? live : SessionStore.getCustomTabValue(tab, "night-favicon");
-    const fallback = /^https?:/.test(uri) ? `page-icon:${uri}` : "chrome://browser/content/night/icons/globe.svg";
-    const source = validIcon(image) ? image : fallback;
+    const source = displayIcon(tab, uri, internal?.[1]);
     if (icon.dataset.image !== source) {
-      const favicon = this.#element("img", "", {src: source, alt: "", width: "16", height: "16", referrerpolicy: "no-referrer"});
-      favicon.addEventListener("error", () => { favicon.src = fallback; }, {once: true});
-      icon.replaceChildren(favicon);
+      const favicon = this.#element("img", "", {alt: "", width: "16", height: "16"});
+      icon.replaceChildren(loadIcon(favicon, source));
       icon.dataset.image = source;
     }
     const stateLabel = tab.hasAttribute("pending")

@@ -12,7 +12,19 @@ from smoke import wait_for
 
 class Site(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path.startswith('/icon'):
+        if self.path == '/favicon.ico':
+            self.send_error(404)
+            return
+        if self.path == '/no-icon':
+            content = b'<!doctype html><title>No icon</title>'
+            kind = 'text/html'
+        elif self.path == '/vector':
+            content = b'<!doctype html><link rel="icon" type="image/svg+xml" href="/mark.svg"><title>Vector</title>'
+            kind = 'text/html'
+        elif self.path == '/mark.svg':
+            content = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="cyan"/></svg>'
+            kind = 'image/svg+xml'
+        elif self.path.startswith('/icon'):
             size = 16 if self.path.startswith('/icon-next') else 32
             content = (Path(__file__).resolve().parents[2] / f'src/night/branding/icon{size}.png').read_bytes()
             kind = 'image/png'
@@ -110,6 +122,46 @@ def run(binary, app_ini, output):
         wait_for(lambda: chrome("const i=d.querySelector('#night-pinned-tabs .night-tab-icon img');return i?.naturalWidth>0;"))
         chrome("w.gBrowser.unpinTab(w.gBrowser.selectedTab);")
         wait_for(lambda: chrome("const i=d.getElementById('night-address-icon');return i?.complete&&i.naturalWidth>0&&i.getAttribute('src')===w.gBrowser.selectedTab.getAttribute('image');"))
+        previous = chrome("return w.gBrowser.selectedTab.getAttribute('image');")
+        chrome("""
+          const {SessionStore}=ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs");
+          SessionStore.setCustomTabValue(w.gBrowser.selectedTab, "night-favicon", arguments[0]);
+        """,previous)
+        other = f'http://localhost:{server.server_port}'
+        browser.set_context('content')
+        browser.navigate(other + '/vector')
+        wait_for(lambda:chrome("return !!w.gBrowser.selectedTab.getAttribute('image') && !w.gBrowser.selectedTab.hasAttribute('busy');"))
+        def icons():
+            return chrome("""
+              const t=w.gBrowser.selectedTab, a=d.getElementById('night-address-icon'), i=d.querySelector('.night-tab[data-selected] .night-tab-icon img');
+              return {native:t.getAttribute('image'), address:a.src, tab:i.src, ready:!!(a.naturalWidth && i.naturalWidth)};
+            """)
+        settle()
+        vector = icons()
+        assert vector['ready'] and vector['address']==vector['tab']==vector['native']!=previous, {key:str(value)[:100] for key,value in vector.items()}
+        browser.set_context('content')
+        browser.navigate(other + '/no-icon')
+        wait_for(lambda:chrome("return !w.gBrowser.selectedTab.hasAttribute('busy') && !w.gBrowser.selectedTab.hasAttribute('image');"))
+        settle()
+        empty = icons()
+        assert empty['ready'] and empty['address']==empty['tab'] and empty['tab'] in ('page-icon:'+other+'/no-icon', 'chrome://browser/content/night/icons/globe.svg'), {key:str(value)[:100] for key,value in empty.items()}
+        print('PASS: PNG to cross-origin SVG to a page without an icon, including legacy cached icons')
+        chrome("""
+          const {SessionStore}=ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs");
+          const tab=w.gBrowser.addTab("about:blank",{skipLoad:true, triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()});
+          const icon="data:image/svg+xml;base64,"+w.btoa('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle r="5" cx="8" cy="8"/></svg>');
+          w.sleepingVector=tab;
+          SessionStore.setTabState(tab,JSON.stringify({entries:[{url:arguments[0],title:"Sleeping SVG"}],index:1,
+            extData:{"night-favicon":icon,"night-favicon-page":arguments[0]}}));
+        """,other+'/sleeping')
+        wait_for(lambda:chrome("""
+          const icon=d.querySelector('.night-tab[data-sleeping] .night-tab-icon img[src^="moz-remote-image:"]');
+          return w.sleepingVector.hasAttribute('pending') && icon?.naturalWidth>0;
+        """))
+        chrome("w.gBrowser.removeTab(w.sleepingVector,{animate:false}); delete w.sleepingVector;")
+        browser.set_context('content')
+        browser.navigate(origin)
+        wait_for(lambda:chrome("return !!w.gBrowser.selectedTab.getAttribute('image') && !w.gBrowser.selectedTab.hasAttribute('busy');"))
         keys(Keys.CONTROL, 'l')
         wait_for(lambda: chrome("return d.getElementById('urlbar').hasAttribute('focused');"))
         wait_for(lambda: chrome("const bar=d.getElementById('urlbar');return bar.hasAttribute('night-address-expanded')&&!bar.getAnimations().some(a=>a.playState==='running');"))
