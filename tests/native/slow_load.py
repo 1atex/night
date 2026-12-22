@@ -91,12 +91,14 @@ def run(binary, app_ini, output):
         assert Site.cached == 1
         chrome("""
           w.cacheFlags=[];
+          w.holdNext=true;
           w.cacheObserver=(subject,topic)=>{
             const req=subject.QueryInterface(Ci.nsIHttpChannel);
             if (req.URI.spec!==arguments[0]+"/cached") return;
             if (topic==="http-on-opening-request") {
               w.cacheFlags.push(!!(req.loadFlags & Ci.nsIRequest.LOAD_BYPASS_CACHE));
-            } else if (!w.heldCache) {
+            } else if (w.holdNext) {
+              w.holdNext=false;
               req.suspend();
               w.heldCache=req;
             }
@@ -119,16 +121,28 @@ def run(binary, app_ini, output):
             chrome('b.selectedTab=w.reader;')
             wait_for(lambda: chrome('return b.selectedTab===w.reader && w.reader.label==="Connected" && !w.reader.hasAttribute("busy") && !panel;'))
             assert Site.cached == 2 and chrome('return w.cacheFlags;') == [False, True]
+            chrome('w.heldCache.resume(); w.heldCache=null;')
+            chrome('w.hit=s.workspaces.newTab(arguments[0]+"/cached");', origin)
+            wait_for(lambda: chrome('return w.hit.label==="Connected" && !w.hit.hasAttribute("busy");'))
+            assert Site.cached == 2, 'The next normal navigation did not use the refreshed cache'
+            print('PASS: selected stalled cache hit recovers once, background tab and subsequent cache hits are preserved')
+            chrome('b.selectedTab=w.seed;')
+            wait_for(lambda: chrome('return b.discardBrowser(w.hit,false);'))
+            wait_for(lambda: chrome('return w.hit.hasAttribute("pending");'))
+            chrome('w.cacheFlags=[]; w.holdNext=true; b.selectedTab=w.hit;')
+            wait_for(lambda: chrome('return !!w.heldCache;'))
+            wait_for(lambda: chrome("""
+              return b.selectedTab===w.hit && !w.hit.hasAttribute("pending") && !w.hit.hasAttribute("busy") &&
+                w.hit.label==="Connected" && !panel;
+            """))
+            assert Site.cached == 3 and chrome('return w.cacheFlags;') == [False, True]
+            print('PASS: a sleeping tab with a stalled cached document recovers without user action')
         finally:
             chrome("""
               Services.obs.removeObserver(w.cacheObserver,"http-on-opening-request");
               Services.obs.removeObserver(w.cacheObserver,"http-on-examine-cached-response");
               w.heldCache?.resume();
             """)
-        chrome('w.hit=s.workspaces.newTab(arguments[0]+"/cached");', origin)
-        wait_for(lambda: chrome('return w.hit.label==="Connected" && !w.hit.hasAttribute("busy");'))
-        assert Site.cached == 2, 'The next normal navigation did not use the refreshed cache'
-        print('PASS: selected stalled cache hit recovers once, background tab and subsequent cache hits are preserved')
     finally:
         Site.release.set()
         client.cleanup()

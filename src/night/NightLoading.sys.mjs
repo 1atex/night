@@ -106,7 +106,9 @@ function recoverCache(browser, entry) {
       responseStatus(channel) !== 200 || !channel.originalURI.equalsExceptRef(channel.URI) ||
       info.isFormSubmission || info.redirectChainIncludingInternalRedirects?.length ||
       !(principal?.isSystemPrincipal || principal?.isNullPrincipal) || channel.referrerInfo?.originalReferrer ||
-      !browser.webProgress.isLoadingDocument || browser.currentURI.equalsExceptRef(channel.URI)) return false;
+      !browser.webProgress.isLoadingDocument) return false;
+  const documentURI = browser.browsingContext?.currentWindowGlobal?.documentURI;
+  if (!documentURI || documentURI.equalsExceptRef(channel.URI)) return false;
   entry.attempted = true;
   const key = browser.permanentKey;
   retries.set(key, {uri: channel.URI, kind: "cache", until: Date.now() + 3000});
