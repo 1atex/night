@@ -41,7 +41,7 @@ export class NightMenu {
     const library = this.#element("div", "", { class: "night-menu-library" });
     library.append(
       this.#action("history", "История", "Ctrl+Shift+H", () => window.PlacesCommandHook.showPlacesOrganizer("History")),
-      this.#action("bookmark", "Закладки", "Ctrl+Shift+O", () => window.PlacesCommandHook.showPlacesOrganizer("AllBookmarks")),
+      this.#action("bookmark", "Закладки", "Ctrl+B", () => window.gNightBrowser.shell.quick.show("bookmarks")),
       this.#action("download", "Загрузки", "Ctrl+J", () => this.#command("Tools:Downloads")),
       this.#action("extensions", "Расширения", "Ctrl+Shift+A", () => this.#command("Tools:Addons")),
     );

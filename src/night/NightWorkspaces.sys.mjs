@@ -215,8 +215,12 @@ export class NightWorkspaces {
           SessionStore.setCustomTabValue(member, "night-pinned", "true");
         } else SessionStore.deleteCustomTabValue(member, "night-folder");
       }
-      if (before && typeof before !== "string" && before !== node)
-        this.#window.gBrowser.moveTabTo(node, { tabIndex: before.index });
+      if (before && typeof before !== "string" && before !== node) {
+        this.#window.gBrowser.moveTabTo(node, {tabIndex: before.index - Number(node.index < before.index)});
+      } else if (!before) {
+        const last = this.children(parentId, workspace).filter(item => typeof item !== "string" && item !== node).at(-1);
+        if (last) this.#window.gBrowser.moveTabTo(node, {tabIndex: last.index + Number(node.index > last.index)});
+      }
     }
     const siblings = this.children(parentId, workspace).filter(item => item !== node);
     const index = siblings.indexOf(before);

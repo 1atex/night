@@ -48,8 +48,6 @@
 .night-folder-children { margin-left: 16px; border-left: 1px solid #ffffff09; padding-left: 3px; }
 .night-folder-children[hidden] { display: none; }
 #night-folder-tree:not(:empty) { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--night-line); }
-[data-drag-over] { background-color: #c3ccd917 !important; outline: 1px solid #c3ccd94a; outline-offset: -1px; }
-.night-tab[data-drag-over] { border-top: 2px solid var(--night-accent); }
 #night-workspace-drop { max-height: min(25vh, 160px); overflow: auto; flex: none; display: flex; flex-direction: column; border: 1px solid #ffffff12; border-radius: 9px; padding: 4px; }
 #night-workspace-drop button { padding: 8px; text-align: left; }
 #night-sidebar-resizer {

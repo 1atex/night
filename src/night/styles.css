@@ -160,3 +160,132 @@
     background: color-mix(in srgb, var(--night-background) 86%, transparent) !important;
   }
 }
+
+:root[night-browser] #browser { padding: 0; }
+:root[night-browser] #tabbrowser-tabbox { border: 0; border-radius: 0; box-shadow: none; }
+:root[night-browser][night-sidebar-navigation] :is(#night-sidebar, #navigator-toolbox, #nav-bar),
+:root[night-browser][night-glass] #night-sidebar {
+  background: var(--night-background) !important;
+}
+:root[night-browser]:not([night-glass]) { background-color: var(--night-background) !important; }
+:root[night-browser] #night-sidebar { border-inline-end: 1px solid var(--night-line); }
+#night-left-edge { display: none; }
+:root[night-edge]:not([inFullscreen],[inDOMFullscreen],[night-focus-mode],[customizing]) {
+  & #night-left-edge {
+    display: block;
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 3px;
+    z-index: 106;
+  }
+  & #night-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    height: 100vh;
+    z-index: 102;
+    box-shadow: 9px 0 32px #0003;
+    background: var(--night-background) !important;
+  }
+  &:not([night-edge-open]) #night-sidebar,
+  &[night-sidebar-navigation]:not([night-edge-open]) #navigator-toolbox {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  &[night-edge-open] #night-left-edge { display: none; }
+  &[night-rail]:not([night-edge-open]) #navigator-toolbox { left: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[night-motion][night-edge-open]:not([data-island-motion="false"]) {
+    & #night-sidebar, &[night-sidebar-navigation] #navigator-toolbox {
+      animation: night-slide-in .18s var(--night-ease);
+    }
+  }
+  @keyframes night-slide-in { from { translate: -34px; opacity: 0; } }
+}
+#night-sidebar [data-drag-source] { opacity: .35; }
+#night-sidebar [data-drag-over="inside"]:is(button, #night-pinned-tabs) { background: var(--night-selected); }
+#night-sidebar :is([data-drag-over="before"], [data-drag-over="after"]) { position: relative; }
+#night-sidebar :is([data-drag-over="before"], [data-drag-over="after"])::after {
+  content: "";
+  position: absolute;
+  height: 2px;
+  inset: -2px 6px auto;
+  background: var(--night-accent);
+  pointer-events: none;
+  border-radius: 4px;
+  z-index: 2;
+}
+#night-sidebar [data-drag-over="after"]::after { top: auto; bottom: -2px; }
+:root:not([night-rail]) #night-pinned-tabs .night-tab[data-drag-over]::after {
+  height: auto;
+  width: 2px;
+  inset: 4px auto 4px -4px;
+}
+:root:not([night-rail]) #night-pinned-tabs .night-tab[data-drag-over="after"]::after { left: auto; right: -4px; }
+:root[night-dragging] #night-sidebar .night-tab-close { visibility: hidden; }
+
+#night-quick-open {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  z-index: 300;
+  background: #07090d66;
+  font: 440 14px/1.45 var(--night-font);
+  color: var(--night-text);
+  -moz-window-dragging: no-drag;
+  & section {
+    width: min(568px, 94vw);
+    margin-top: min(16vh, 142px);
+    max-height: 76vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--night-surface);
+    border-radius: clamp(16px, var(--night-radius), 24px);
+    border: 1px solid var(--night-line);
+    box-shadow: 0 22px 84px #0006, inset 0 1px #ffffff0f;
+  }
+  & header, & footer, & button { display: flex; align-items: center; gap: 12px; }
+  & header { padding: 14px 16px 14px 20px; }
+  & header::before { content: ""; background: var(--night-secondary); mask: url("chrome://browser/content/night/icons/search.svg") center/contain; width: 20px; height: 20px; }
+  & button, & input {
+    appearance: none;
+    color: inherit;
+    font: inherit;
+    background: none;
+    border: 0;
+    border-radius: var(--night-radius);
+    min-width: 0;
+  }
+  & input { flex: 1; outline: none; font-size: 17px; }
+  & button { cursor: pointer; padding: 8px 11px; }
+  & button:is(:hover, [data-current], :focus-visible) { background: var(--night-selected); color: var(--night-text); }
+  & header button { font-size: 11px; color: var(--night-secondary); padding: 4px 8px; background: var(--night-field); }
+  & footer { border-top: 1px solid var(--night-line); padding: 7px; color: var(--night-secondary); font-size: 12px; justify-content: space-between; }
+  & #night-quick-list { overflow: auto; scrollbar-width: thin; padding-inline: 8px; }
+  & #night-quick-list:not(:empty) { padding-bottom: 8px; }
+  & #night-quick-list button { width: 100%; text-align: left; min-height: 42px; }
+  & img { width: 17px; height: 17px; }
+  & span, & small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & span { flex: 1; }
+  & small { color: var(--night-muted); max-width: 45%; }
+  & p { text-align: center; color: var(--night-muted); }
+  & [data-mode="edit"] header::before { mask-image: url("chrome://browser/content/night/icons/bookmark.svg"); }
+  & [data-mode="edit"] p { margin: 0 16px 10px 43px; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  & [data-save] { color: var(--night-on-accent); background: var(--night-accent); }
+}
+:root[night-browser] #statuspanel[type="overLink"] {
+  inset-inline: auto 12px !important;
+  margin-bottom: 12px;
+  max-width: min(55vw, 600px);
+  transition: opacity .12s .28s !important;
+}
+:root[night-browser] #statuspanel[type="overLink"] #statuspanel-label {
+  background: var(--night-surface) !important;
+  color: var(--night-secondary) !important;
+  border: 1px solid var(--night-line) !important;
+  border-radius: 14px !important;
+  font: 12px var(--night-font);
+  padding: 5px 12px !important;
+}

@@ -55,7 +55,7 @@ def run(binary,app_ini,output):
           return ["about:home","about:newtab","https://www.youtube.com/watch?v=123","https://youtube.com/embed/123",
             "http://www.youtube.com/","https://youtube.com.example.org/","about:preferences"].map(url=>glassPage(Services.io.newURI(url)));
         """)
-        assert pages==['home','home','youtube',None,None,None,None],pages
+        assert pages==['home','home','youtube',None,None,'site',None],pages
         if chrome('return Services.appinfo.OS!=="WINNT" || d.documentElement.hasAttribute("night-glass");'):
             wait_for(lambda:chrome('return d.documentElement.getAttribute("night-glass")==="home"&&w.gBrowser.selectedBrowser.hasAttribute("transparent");'))
             wait_for(lambda:content('return !getComputedStyle(document.documentElement).backgroundImage.includes("blue-hour.webp");'))
@@ -65,6 +65,33 @@ def run(binary,app_ini,output):
         wait_for(lambda:content('return getComputedStyle(document.documentElement).backgroundImage.includes("blue-hour.webp");'))
         chrome('Services.prefs.setStringPref("night.home.widgets",JSON.stringify(["clock","shortcuts","tabs","island"]));w.fixture=s.workspaces.newTab(arguments[0]);',f'http://127.0.0.1:{server.server_port}/page')
         wait_for(lambda:chrome('return w.fixture.label==="Project reference"&&!w.fixture.hasAttribute("busy");'))
+        def keys(*sequence):
+            action=b.actions.sequence('key','night-shortcuts')
+            for key in sequence:action.key_down(key)
+            for key in reversed(sequence):action.key_up(key)
+            action.perform()
+        count=chrome('Services.prefs.setBoolPref("night.ui.smart-sidebar",true);return w.gBrowser.tabs.length;')
+        wait_for(lambda:chrome('return s.edge.active&&!s.edge.open;'))
+        keys('\ue00a','b')
+        wait_for(lambda:chrome('return s.edge.open&&d.getElementById("tabbrowser-tabbox").getBoundingClientRect().x===0;'))
+        keys('\ue009','t')
+        wait_for(lambda:chrome('return s.quick.visible&&d.activeElement.id==="night-quick-input";'))
+        keys('n')
+        assert chrome('return d.activeElement.value==="n"&&w.gBrowser.tabs.length===arguments[0];',count)
+        keys('\ue00c')
+        keys('\ue009','d')
+        wait_for(lambda:chrome('return !!d.querySelector("#night-quick-open [data-save]");'))
+        chrome('d.getElementById("night-quick-input").value="Saved fixture";')
+        keys('\ue007')
+        wait_for(lambda:chrome('return !s.quick.visible;'))
+        keys('\ue009','b')
+        wait_for(lambda:chrome('return d.getElementById("night-quick-list")?.textContent.includes("Saved fixture");'))
+        keys('s')
+        wait_for(lambda:chrome('return d.activeElement.value==="s"&&d.getElementById("night-quick-list").textContent.includes("Saved fixture");'))
+        shot("night-bookmarks.png")
+        keys('\ue00c')
+        chrome('Services.prefs.setBoolPref("night.ui.smart-sidebar",false);')
+        wait_for(lambda:chrome('return !s.edge.active&&!s.quick.visible;'))
         chrome('w.folder=s.workspaces.createFolder("Research");s.workspaces.move(w.fixture,s.workspaces.active,w.folder);')
         click('night-space-options')
         chrome('d.querySelector("#night-context-menu button").click();')

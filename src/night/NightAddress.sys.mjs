@@ -1,3 +1,4 @@
+import {matchesSite, parseSiteRules} from "resource:///modules/night/MemoryPolicy.mjs";
 import { displayIcon, loadIcon } from "resource:///modules/night/NightFavicon.sys.mjs";
 import {internalPage} from "resource:///modules/night/InternalPages.mjs";
 
@@ -155,10 +156,29 @@ export class NightAddress {
       w.gPermissionPanel.openPopup(event);
       doc.getElementById("permission-popup")?.addEventListener("popuphidden", () => w.gPermissionPanel.setAnchor(null, "bottomleft topleft"), {once: true});
     });
-    add("bookmark", doc.getElementById("star-button").hasAttribute("starred") ? "Изменить закладку" : "Добавить в закладки", () => w.PlacesCommandHook.bookmarkPage());
+    add("bookmark", doc.getElementById("star-button").hasAttribute("starred") ? "Изменить закладку" : "Добавить в закладки", () => w.gNightBrowser.shell.quick.show("edit"));
     const zoom = Math.round(w.ZoomManager.zoom * 100);
     add("search", `Масштаб ${zoom}% · сбросить`, () => doc.getElementById("cmd_fullZoomReset").doCommand());
     add("globe", "Информация о странице", () => w.BrowserCommands.pageInfo());
+    const uri = w.gBrowser.selectedBrowser.currentURI;
+    if (Services.appinfo.OS === "WINNT" && /^https?:/.test(uri.spec)) {
+      const {glassPage} = ChromeUtils.importESModule("resource:///modules/night/NightGlassParent.sys.mjs");
+      const page = glassPage(uri);
+      if (page && Services.prefs.getBoolPref(page === "youtube" ? "night.ui.glass-youtube" : "night.ui.glass-sites", false)) {
+        const pref = "night.ui.glass-exceptions";
+        const host = uri.asciiHost.replace(/\.$/, "");
+        const rules = parseSiteRules(Services.prefs.getStringPref(pref, ""));
+        const excluded = matchesSite(uri.spec, rules);
+        if (excluded && matchesSite(uri.spec, rules.filter(rule => rule !== host))) {
+          add("window", "Исключения размытия", () => w.openPreferences("appearance"));
+        } else {
+          add("window", excluded ? "Вернуть размытие сайта" : "Без размытия на этом сайте", () => {
+            const next = excluded ? rules.filter(rule => rule !== host) : [...rules, host];
+            Services.prefs.setStringPref(pref, next.join(" "));
+          });
+        }
+      }
+    }
     this.#popup.replaceChildren(body);
     this.#actions.setAttribute("aria-expanded", "true");
     this.#popup.openPopup(this.#actions, "bottomright topright");

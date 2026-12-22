@@ -216,6 +216,36 @@ window.addEventListener(
         const glass = card("Размытие за окном");
         toggle(glass, "Главная", "Вместо обоев видны размытые окна позади Night.", "night.ui.glass-home");
         toggle(glass, "YouTube", "Только фон страницы. Плеер остаётся непрозрачным.", "night.ui.glass-youtube");
+        toggle(glass, "Другие сайты", "Учитывать исходный цвет страницы и контраст текста.", "night.ui.glass-sites");
+        const pref = "night.ui.glass-exceptions";
+        const chips = element("div", "", {class:"site-list"});
+        const render = () => {
+          const sites = Services.prefs.getStringPref(pref,"").split(/\s+/).filter(Boolean);
+          chips.replaceChildren(...sites.map(host => {
+            const chip = element("span", "", {class:"site-chip"});
+            const remove = button("×", () => {
+              Services.prefs.setStringPref(pref,sites.filter(item=>item!==host).join(" "));
+              render();
+            }, "chip-remove");
+            remove.setAttribute("aria-label", "Вернуть размытие для " + host);
+            chip.append(element("span",host),remove);
+            return chip;
+          }));
+        };
+        const form = element("form","",{class:"add-site"});
+        const field = element("input","",{id:"glass-exception",placeholder:"example.com", "aria-label":"Домен без размытия"});
+        form.append(field,element("button","Исключить",{class:"button",type:"submit"}));
+        form.addEventListener("submit",event=>{
+          event.preventDefault();
+          try {
+            const sites = parseSiteRules(Services.prefs.getStringPref(pref,"")+" "+field.value);
+            Services.prefs.setStringPref(pref,sites.join(" "));
+            field.value = "";
+            render();
+          } catch { status("Укажи домен без пути и номера порта"); }
+        });
+        render();
+        glass.append(element("p","Без размытия на этих доменах и поддоменах",{class:"glass-note"}),chips,form);
         glass.append(element("p", "Экспериментально. Нужна Windows 11 22H2 или новее с включёнными эффектами прозрачности.", {class: "glass-note"}));
       }
       const layout = card("Интерфейс");
@@ -272,6 +302,8 @@ window.addEventListener(
       width.value = Services.prefs.getIntPref("night.ui.sidebar-width", 280);
       width.addEventListener("input", () => Services.prefs.setIntPref("night.ui.sidebar-width", Number(width.value)));
       row(layout, "Ширина боковой панели", "Потяни край панели мышью или используй ползунок.", width);
+      toggle(layout, "Умная боковая панель", "На сайтах панель появляется у левого края или по Alt+B.", "night.ui.smart-sidebar");
+      toggle(layout, "Быстрая вкладка", "Ctrl+T открывает поиск поверх сайта. Enter без текста открывает главную.", "night.ui.quick-tab", true);
       toggle(layout, "Кнопки окна при наведении", "Сворачивание, размер и закрытие — в правом верхнем углу.", "night.ui.window-controls-autohide", true);
       toggle(layout, "Поиск вкладок на панели", "Всегда доступен по Alt+P.", "night.ui.show-tab-search", false);
       toggle(layout, "Счётчик вкладок", "Количество загруженных и выгруженных страниц.", "night.ui.show-memory-status", false);

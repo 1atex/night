@@ -67,6 +67,9 @@ def package(runtime, output, archive, platform, source_build=False):
     license_directory = output / "licenses"
     shutil.copytree(ROOT / "licenses", license_directory)
     browser["chrome/browser/content/browser/night/material-license.txt"] = (ROOT / "licenses/Material-Symbols-Apache-2.0.txt").read_bytes()
+    browser["chrome/browser/content/browser/default-bookmarks.html"] = (
+        b'<!DOCTYPE NETSCAPE-Bookmark-file-1><TITLE>Night</TITLE><H1>Night</H1><DL><p></DL><p>'
+    )
     preferences = "chrome/browser/content/browser/preferences/"
     browser[preferences + "advanced.xhtml"] = browser[preferences + "preferences.xhtml"]
     replace_once(browser, preferences + "advanced.xhtml", "</head>", '<link rel="stylesheet" href="chrome://browser/content/night/advanced.css" /></head>')

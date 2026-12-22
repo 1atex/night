@@ -1,5 +1,9 @@
+import {NightQuickOpen} from "resource:///modules/night/NightQuickOpen.sys.mjs";
+import {NightEdge} from "resource:///modules/night/NightEdge.sys.mjs";
 import {NightTogether} from 'resource:///modules/night/NightTogether.sys.mjs';
 import { NightWorkspaces } from "resource:///modules/night/NightWorkspaces.sys.mjs";
+import {PrivateBrowsingUtils} from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
+import {NightIsland} from "resource:///modules/night/NightIsland.sys.mjs";
 import {NightIslandView} from "resource:///modules/night/NightIslandView.sys.mjs";
 import { NightToolbar } from "resource:///modules/night/NightToolbar.sys.mjs";
 
@@ -72,6 +76,8 @@ export class NightShell {
     this.workspaces = new NightWorkspaces(window);
     this.#build();
     this.toolbar = new NightToolbar(window);
+    this.quick = new NightQuickOpen(window);
+    this.edge = new NightEdge(window, this.#sidebar);
     if (Services.appinfo.OS === "WINNT") {
       const {NightGlass} = ChromeUtils.importESModule("resource:///modules/night/NightGlassParent.sys.mjs");
       this.glass = new NightGlass(window);
@@ -337,6 +343,7 @@ export class NightShell {
   }
 
   observe() {
+    this.edge.update();
     const root = this.#window.document.documentElement;
     setAttribute(root, "data-night-style", Services.prefs.getStringPref("night.ui.style", "classic"));
     const palette = Services.prefs.getStringPref(
@@ -401,6 +408,10 @@ export class NightShell {
 
   toggleSidebar() {
     this.#clearSearch();
+    if (this.edge.active && !this.#window.document.documentElement.hasAttribute("night-sidebar-collapsed")) {
+      this.edge.show(!this.edge.open);
+      return;
+    }
     const root = this.#window.document.documentElement;
     root.toggleAttribute("night-sidebar-collapsed");
     this.toolbar.observe();
@@ -430,6 +441,19 @@ export class NightShell {
 
   #isSaved(tab) {
     return this.workspaces.isPinned(tab) || !!this.workspaces.folderOf(tab);
+  }
+
+  async closeGroup(keep = null) {
+    const browser = this.#window.gBrowser;
+    const tabs = this.workspaces.tabs.filter(tab => tab !== keep);
+    const ordinary = tabs.filter(tab => !this.#isSaved(tab));
+    const saved = tabs.filter(tab => this.#isSaved(tab) && !tab.hasAttribute("pending"));
+    if (!ordinary.length && !saved.length) return;
+    if (ordinary.length > 1 && !browser.warnAboutClosingTabs(ordinary.length, browser.constructor.closingTabsEnum.OTHER)) return;
+    if (keep && !keep.closing) browser.selectedTab = keep;
+    else this.workspaces.newTab();
+    for (const tab of saved) if (tab.isConnected && !tab.closing) await this.closeTab(tab);
+    if (ordinary.length) browser.removeTabs(ordinary.filter(tab => tab.isConnected && !tab.closing), {animate:false});
   }
 
   async closeTab(tab, remove = false) {
@@ -576,9 +600,18 @@ export class NightShell {
             () => this.workspaces.move(tab, item.id), "forward",
           ]);
       }
+    const uri = tab.linkedBrowser.currentURI;
+    if (!PrivateBrowsingUtils.isWindowPrivate(this.#window) && /^https?:/.test(uri.spec) && !uri.userPass &&
+        NightIsland.ready && NightIsland.hub.enabled("pocket") && NightIsland.capabilities.has("pocket")) {
+      const link = {kind: "link", title: tab.label, url: uri.spec};
+      items.push(["В Карман Island", () => NightIsland.savePocket(link).then(
+        () => this.notify("Ссылка сохранена в Кармане"), error => this.notify(error.message)), "link"]);
+    }
     if (this.#isSaved(tab)) {
       items.push([this.workspaces.folderOf(tab) ? "Удалить из папки" : "Удалить закреплённую вкладку", () => this.closeTab(tab, true), "trash", "danger"]);
     } else items.push(["Закрыть", () => this.closeTab(tab), "close", "danger"]);
+    items.push(["Закрыть остальные", () => this.closeGroup(tab), "tabs", "group"],
+      ["Закрыть все в пространстве", () => this.closeGroup(), "close", "danger"]);
     this.#showMenu(anchor, items);
   }
 
@@ -653,15 +686,20 @@ export class NightShell {
       this.#tabMenu(tab, main);
     });
     this.#draggable(row, tab);
-    this.#dropTarget(row, () => {
+    this.#dropTarget(row, (event, side) => {
       if (this.#dragged === tab) return;
       if (tab.pinned && typeof this.#dragged !== "string") {
         this.workspaces.setPinned(this.#dragged, "global");
-        browser.moveTabTo(this.#dragged, {tabIndex: tab.index});
+        const pins = [...browser.tabs].filter(item => item.pinned && item !== this.#dragged);
+        browser.moveTabTo(this.#dragged, {tabIndex: pins.indexOf(tab) + Number(side === "after")});
       } else {
         if (typeof this.#dragged !== "string" && !this.workspaces.folderOf(tab))
           this.workspaces.setPinned(this.#dragged, this.workspaces.isPinned(tab) ? "workspace" : "none");
-        this.workspaces.move(this.#dragged, this.workspaces.workspaceOf(tab), this.workspaces.folderOf(tab), tab);
+        const parent = this.workspaces.folderOf(tab);
+        const workspace = this.workspaces.workspaceOf(tab);
+        const siblings = this.workspaces.children(parent, workspace).filter(item => item !== this.#dragged);
+        const before = side === "after" ? siblings[siblings.indexOf(tab)+1] ?? null : tab;
+        this.workspaces.move(this.#dragged, workspace, parent, before);
       }
     });
     return { row, main, icon, title, state, close, audio };
@@ -671,6 +709,10 @@ export class NightShell {
     row.draggable = true;
     row.addEventListener("dragstart", event => {
       this.#dragged = node;
+      this.#sidebar.ownerDocument.documentElement.setAttribute("night-dragging", "true");
+      row.setAttribute("data-drag-source", "true");
+      const ghost = this.#element("canvas", "", {width: "1", height:"1"});
+      event.dataTransfer.setDragImage(ghost, 0, 0);
       event.stopPropagation();
       event.dataTransfer.setData("text/x-night-node", "move");
       event.dataTransfer.effectAllowed = "move";
@@ -680,15 +722,33 @@ export class NightShell {
 
   #endDrag() {
     this.#dragged = null;
+    this.#sidebar.ownerDocument.documentElement.removeAttribute("night-dragging");
+    this.#sidebar.querySelector("[data-drag-source]")?.removeAttribute("data-drag-source");
     this.#window.document.getElementById("night-workspace-drop")?.remove();
     for (const node of this.#sidebar.querySelectorAll("[data-drag-over]")) node.removeAttribute("data-drag-over");
   }
 
   #dropTarget(node, action) {
+    const position = event => {
+      const box = node.getBoundingClientRect();
+      if (node.classList.contains("night-folder-main"))
+        return event.clientY > 0 && event.clientY - box.top < 10 ? "before" : "inside";
+      if (!node.classList.contains("night-tab")) return "inside";
+      const across = node.hasAttribute("data-pinned") && !this.#window.document.documentElement.hasAttribute("night-rail");
+      return (across ? event.clientX > box.x + box.width/2 : event.clientY > box.y + box.height/2) ? "after" : "before";
+    };
     node.addEventListener("dragover", event => {
       if (!this.#dragged) return;
       event.preventDefault(); event.stopPropagation();
-      node.setAttribute("data-drag-over", "true");
+      const current = this.#sidebar.querySelector("[data-drag-over]");
+      if (current !== node) current?.removeAttribute("data-drag-over");
+      if (!node.hasAttribute("data-drag-source")) setAttribute(node, "data-drag-over", position(event));
+      const scroll = this.#window.document.getElementById("night-tabs-scroll");
+      const rect = scroll.getBoundingClientRect();
+      if (scroll.contains(node) && event.clientY > 0) {
+        if (event.clientY < rect.top + 26) scroll.scrollBy(0, -16);
+        else if (event.clientY > rect.bottom - 26) scroll.scrollBy(0, 16);
+      }
       event.dataTransfer.dropEffect = "move";
     });
     node.addEventListener("dragleave", event => {
@@ -697,7 +757,7 @@ export class NightShell {
     node.addEventListener("drop", event => {
       if (!this.#dragged) return;
       event.preventDefault(); event.stopPropagation();
-      try { action(event); } finally {this.#endDrag(); this.render();}
+      try { action(event, position(event)); } finally {this.#endDrag(); this.render();}
     });
   }
 
@@ -940,6 +1000,7 @@ export class NightShell {
   }
 
   handleEvent(event) {
+    if (event.type === "TabSelect") this.quick.close(false);
     if (event.type === "TabClose") {
       this.#rows.get(event.target)?.row.remove();
       this.#rows.delete(event.target);
@@ -952,6 +1013,19 @@ export class NightShell {
       return;
     }
     if (event.type === "keydown") {
+      if (event.ctrlKey && !event.altKey && !event.metaKey) {
+        const site = /^https?:/.test(this.#window.gBrowser.selectedBrowser.currentURI.spec);
+        const quick = event.code === "KeyT" && !event.shiftKey && site && Services.prefs.getBoolPref("night.ui.quick-tab",true);
+        const bookmarks = event.code === "KeyB" && !event.shiftKey || event.code === "KeyO" && event.shiftKey;
+        const edit = event.code === "KeyD" && !event.shiftKey && site;
+        if (quick || bookmarks || edit) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          if (!event.repeat) this.quick.show(edit ? "edit" : bookmarks ? "bookmarks" : "new");
+          return;
+        }
+        if (this.quick.visible && ["KeyL","KeyK","KeyW"].includes(event.code)) this.quick.close(false);
+      }
       if (event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey &&
           (event.code === "KeyN" || event.key.toLowerCase() === "n")) {
         event.preventDefault();
@@ -960,6 +1034,7 @@ export class NightShell {
         return;
       }
       if (event.key === "Escape") {
+        if (this.quick.visible) return;
         if (this.#menu) {
           event.preventDefault();
           event.stopPropagation();
@@ -971,11 +1046,11 @@ export class NightShell {
         return;
       }
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
-      const key = event.key.toLowerCase();
+      const key = ({KeyP:"p",KeyB:"b",KeyS:"s"})[event.code] ?? event.key.toLowerCase();
       if (!["p", "b", "s"].includes(key)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (key === "p") this.#searchTabs();
+      if (key === "p") { this.edge.show(); this.#searchTabs(); }
       if (key === "b") this.toggleSidebar();
       if (key === "s") {
         try {
@@ -1011,6 +1086,8 @@ export class NightShell {
     this.#together.destroy();
     this.#profiles.destroy();
     this.#island.destroy();
+    this.quick.close(false);
+    this.edge.destroy();
     this.glass?.destroy();
     this.toolbar.destroy();
     for (const event of EVENTS) this.#window.removeEventListener(event, this);
