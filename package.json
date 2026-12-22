@@ -1,6 +1,6 @@
 {
   "name": "night-browser",
-  "version": "0.18.4",
+  "version": "0.18.5",
   "private": true,
   "type": "module",
   "description": "Night desktop browser on Firefox/Gecko",

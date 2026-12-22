@@ -49,7 +49,7 @@ export const NightUpdates = {
       await IOUtils.copy(PathUtils.join(context.application, "Night.exe"), helper);
       await IOUtils.copy(PathUtils.join(context.application, "Night.exe.config"), helper + ".config");
       const plan = PathUtils.join(directory, "plan.json");
-      await IOUtils.writeJSON(plan, {root: context.application, setup, sha256: expected, profile: context.id ?? "default", version: candidate.version});
+      await IOUtils.writeJSON(plan, {root: context.application, setup, sha256: expected, profile: context.id ?? "default", version: candidate.version, browserPid: Services.appinfo.processID});
       const process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess); process.init(file(helper));
       process.runwAsync(["--run-update", plan], 2);
       launched = true;this.update({phase:"installing"});

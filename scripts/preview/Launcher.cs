@@ -11,13 +11,14 @@ using System.Collections.Generic;
 using System.Web.Script.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 using System.Runtime.InteropServices.ComTypes;
 
 [assembly: AssemblyTitle("Night Browser")]
 [assembly: AssemblyDescription("Night Browser")]
 [assembly: AssemblyCompany("Night")]
 [assembly: AssemblyProduct("Night Browser")]
-[assembly: AssemblyVersion("0.18.4.0")]
+[assembly: AssemblyVersion("0.18.5.0")]
 
 internal static class Launcher
 {
@@ -32,6 +33,9 @@ internal static class Launcher
     private delegate bool WindowCallback(IntPtr window, IntPtr data);
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, IntPtr data);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+    [DllImport("kernel32.dll")] private static extern SafeProcessHandle OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(SafeProcessHandle process, uint flags, StringBuilder path, ref int length);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
@@ -137,6 +141,34 @@ internal static class Launcher
         }, IntPtr.Zero);
         return found;
     }
+    private static bool IsExecutable(uint pid, string executable)
+    {
+        const uint QueryLimitedInformation = 0x1000;
+        using (var process = OpenProcess(QueryLimitedInformation, false, pid))
+        {
+            if (process.IsInvalid) return false;
+            var path = new StringBuilder(32768);
+            int length = path.Capacity;
+            return QueryFullProcessImageName(process, 0, path, ref length) &&
+                string.Equals(path.ToString(), executable, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+    internal static void CloseOtherWindows(string executable, uint caller)
+    {
+        const uint Close = 0x0010;
+        EnumWindows(delegate(IntPtr window, IntPtr unused)
+        {
+            if (!IsWindowVisible(window)) return true;
+            var name = new StringBuilder(128);
+            GetClassName(window, name, name.Capacity);
+            if (name.ToString() != "MozillaWindowClass") return true;
+            uint owner;
+            GetWindowThreadProcessId(window, out owner);
+            if (owner != 0 && owner != caller && IsExecutable(owner, executable))
+                PostMessage(window, Close, IntPtr.Zero, IntPtr.Zero);
+            return true;
+        }, IntPtr.Zero);
+    }
     private static bool Activate(string identity, string executable)
     {
         bool found = false;
@@ -150,8 +182,7 @@ internal static class Launcher
             GetWindowThreadProcessId(window, out pid);
             try
             {
-                using (var owner = Process.GetProcessById((int)pid))
-                    if (!string.Equals(owner.MainModule.FileName, executable, StringComparison.OrdinalIgnoreCase)) return true;
+                if (!IsExecutable(pid, executable)) return true;
                 IPropertyStore store;
                 Guid iid = typeof(IPropertyStore).GUID;
                 if (SHGetPropertyStoreForWindow(window, ref iid, out store) != 0) return true;

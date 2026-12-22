@@ -39,6 +39,10 @@ WIN = "Services.wm.getMostRecentWindow('navigator:browser')"
 def start(command, port, log):
     output = log.open('ab')
     process = subprocess.Popen([str(item) for item in command], env=ENV, stdout=output, stderr=subprocess.STDOUT)
+    return connect(process, port, output)
+
+
+def connect(process, port, output):
     browser = Marionette(host='127.0.0.1', port=port)
     browser.raise_for_port(timeout=70)
     browser.start_session()

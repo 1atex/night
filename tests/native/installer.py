@@ -6,8 +6,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 import winreg
-from zen_import import start, stop, WIN
+import psutil
+from zen_import import connect, start, stop, ENV, WIN
 from smoke import wait_for
 
 
@@ -50,14 +52,28 @@ def run(setup, output):
             update_setup=Path(directory)/'update-setup.exe'
             shutil.copy2(setup.resolve(),update_setup)
             plan=Path(directory)/'update-plan.json'
-            plan.write_text(json.dumps({'root':str(app),'setup':str(update_setup),'sha256':hashlib.sha256(update_setup.read_bytes()).hexdigest(),'profile':'default'}))
+            instance = start([app/'Night.exe'], 2828, output/'installed-before-update.log')
+            wait_for(lambda: instance[1].children())
+            plan.write_text(json.dumps({'root':str(app),'setup':str(update_setup),'sha256':hashlib.sha256(update_setup.read_bytes()).hexdigest(),'profile':'default','browserPid':instance[1].pid}))
             helper=Path(directory)/'NightUpdate.exe'
             shutil.copy2(app/'Night.exe',helper)
             shutil.copy2(app/'Night.exe.config',str(helper)+'.config')
-            instance=start([helper,'--run-update',plan],2828,output/'self-update-gecko.log')
+            log = (output/'self-update-gecko.log').open('ab')
+            updater = psutil.Popen([str(helper), '--run-update', str(plan)], env=ENV, stdout=log, stderr=subprocess.STDOUT)
+            time.sleep(2)
+            assert updater.poll() is None and not updater.children(), 'Setup started with Night still running'
+            with (app/'Night.exe').open('rb'):
+                stop(instance)
+                instance = None
+                time.sleep(1)
+                assert updater.poll() is None and not updater.children(), 'Setup ignored a locked launcher'
+                assert plan.exists() and update_setup.exists()
+            instance = connect(updater, 2828, log)
             wait_for(lambda:instance[0].execute_script(f'return !!{WIN}?.gNightBrowser;'))
+            assert updater.wait(timeout=30) == 0
             assert not plan.exists() and not update_setup.exists()
             assert (profile/'keep-test.txt').read_text()=='profile survives upgrade and removal'
+            print('PASS: update waits for the running browser and a late launcher lock, then relaunches the original profile', flush=True)
             stop(instance);instance=None
 
             page = Path(directory)/'страница.html'
