@@ -13,22 +13,31 @@ function observe(subject, topic) {
   const key = browser.permanentKey;
   if (!key) return;
   if (topic === "http-on-stop-request") {
-    if (pending.get(key)?.channel.channelId !== channel.channelId) return;
-    pending.delete(key);
+    const entry = pending.get(key);
+    if (entry?.channel.channelId !== channel.channelId) return;
+    if (Components.isSuccessCode(channel.status) && browser.webProgress?.isLoadingDocument) {
+      entry.stopped = true;
+    } else {
+      pending.delete(key);
+    }
   } else {
     const retry = retries.get(key);
     retries.delete(key);
     const matches = !!retry && Date.now() < retry.until && channel.requestMethod === "GET" &&
       channel.URI.equalsExceptRef(retry.uri);
-    const fresh = matches && retry.kind === "connection";
-    if (fresh) {
+    const cacheRetry = matches && retry.kind === "cache";
+    if (cacheRetry) channel.loadFlags |= Ci.nsIRequest.INHIBIT_PERSISTENT_CACHING;
+    if (matches) {
       const http = channel.QueryInterface(Ci.nsIHttpChannelInternal);
       http.allowSpdy = false;
       http.allowHttp3 = false;
       http.allowAltSvc = false;
       channel.loadFlags |= Ci.nsIRequest.LOAD_FRESH_CONNECTION;
     }
-    pending.set(key, {channel, started: Date.now(), fresh, cacheRetry: matches && retry.kind === "cache"});
+    pending.set(key, {
+      channel, started: cacheRetry ? retry.started : Date.now(), fresh: matches, cacheRetry,
+      initialDocument: browser.browsingContext?.currentWindowGlobal?.innerWindowId,
+    });
   }
   const win = browser.ownerDocument.defaultView;
   if (win?.gBrowser?.selectedBrowser === browser) win.gNightBrowser?.loading?.refresh();
@@ -42,6 +51,11 @@ export function loadingPage(browser) {
   return request?.isPending() && !request.URI.userPass ? request.URI : null;
 }
 
+export function recoverablePage(browser) {
+  const request = pending.get(browser.permanentKey)?.channel;
+  return request && canRetry(request) && !request.loadInfo.isFormSubmission ? request.URI : null;
+}
+
 function fromCache(channel) {
   try { return channel.QueryInterface(Ci.nsICacheInfoChannel).isFromCache(); } catch { return false; }
 }
@@ -52,7 +66,8 @@ function responseStatus(channel) {
 
 function phase(channel) {
   const timing = channel.QueryInterface(Ci.nsITimedChannel);
-  if (timing.responseStartTime || timing.finalResponseHeadersStartTime) return null;
+  if (timing.responseStartTime || timing.finalResponseHeadersStartTime)
+    return ["document", "Получен ответ, ждём страницу"];
   if (fromCache(channel) || (timing.cacheReadStartTime && !timing.cacheReadEndTime)) return ["cache", "Читаем кэш страницы"];
   if (responseStatus(channel)) return ["headers", "Получены заголовки ответа"];
   if (timing.requestStartTime) return ["response", "Ждём ответ сайта"];
@@ -63,13 +78,17 @@ function phase(channel) {
   return ["start", "Ждём отправку запроса"];
 }
 
-function diagnostics({channel, started, fresh, cacheRetry}) {
+function extensionWaiting(channel) {
+  try { return ChannelWrapper.get(channel).suspended; } catch { return false; }
+}
+
+function diagnostics({channel, started, fresh, cacheRetry, stopped}, browser) {
   const timing = channel.QueryInterface(Ci.nsITimedChannel);
   const duration = (start, end) => start ? Math.max(0, Math.round((end || Date.now() * 1000) / 1000 - start / 1000)) : null;
   let protocol = "";
   try { protocol = channel.protocolVersion; } catch {}
   return {
-    stage: phase(channel)?.[0] ?? "received",
+    stage: stopped ? "delivery" : phase(channel)[0],
     elapsedMs: Date.now() - started,
     dnsMs: duration(timing.domainLookupStartTime, timing.domainLookupEndTime),
     connectMs: duration(timing.connectStartTime, timing.connectEndTime),
@@ -77,6 +96,10 @@ function diagnostics({channel, started, fresh, cacheRetry}) {
     waitMs: duration(timing.requestStartTime, timing.responseStartTime),
     protocol: protocol || null,
     fromCache: fromCache(channel),
+    headersReceived: !!(timing.responseStartTime || timing.finalResponseHeadersStartTime),
+    transferFinished: !!stopped,
+    documentPending: !!browser.webProgress?.isLoadingDocument,
+    extensionWaiting: extensionWaiting(channel),
     responseStatus: responseStatus(channel),
     cacheRetry: !!cacheRetry,
     fresh,
@@ -100,7 +123,7 @@ function recoverCache(browser, entry) {
   const principal = info.triggeringPrincipal;
   const blocked = Ci.nsICachingChannel.LOAD_ONLY_FROM_CACHE | Ci.nsICachingChannel.LOAD_NO_NETWORK_IO |
     Ci.nsIRequest.LOAD_BYPASS_CACHE;
-  if (entry.cacheRetry || entry.fresh || entry.attempted || !canRetry(channel) ||
+  if (entry.cacheRetry || entry.fresh || entry.attempted || !canRetry(channel) || extensionWaiting(channel) ||
       Services.io.offline || (channel.loadFlags & blocked) || !fromCache(channel) ||
       timing.requestStartTime || timing.dispatchFetchEventStartTime || timing.cacheReadEndTime ||
       responseStatus(channel) !== 200 || !channel.originalURI.equalsExceptRef(channel.URI) ||
@@ -111,7 +134,7 @@ function recoverCache(browser, entry) {
   if (!documentURI || documentURI.equalsExceptRef(channel.URI)) return false;
   entry.attempted = true;
   const key = browser.permanentKey;
-  retries.set(key, {uri: channel.URI, kind: "cache", until: Date.now() + 3000});
+  retries.set(key, {uri: channel.URI, kind: "cache", started: entry.started, until: Date.now() + 3000});
   try {
     browser.loadURI(channel.URI, {triggeringPrincipal: principal, loadFlags: Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE});
     return true;
@@ -130,10 +153,32 @@ export class NightLoading {
   constructor(win) {
     this.#win = win;
     win.gBrowser.tabContainer.addEventListener("TabSelect", this);
+    win.gBrowser.addTabsProgressListener(this);
     this.refresh();
   }
 
   handleEvent() { this.refresh(); }
+
+  onLocationChange(browser, progress, request, location, flags) {
+    if (!progress?.isTopLevel || flags & Ci.nsIWebProgressListener.LOCATION_CHANGE_SAME_DOCUMENT) return;
+    const entry = pending.get(browser.permanentKey);
+    if (!entry || !location?.equalsExceptRef(entry.channel.URI)) return;
+    const current = browser.browsingContext?.currentWindowGlobal;
+    if (current?.documentURI?.equalsExceptRef(location) && current.innerWindowId !== entry.initialDocument)
+      this.#finish(browser);
+  }
+
+  onStateChange(browser, progress, request, flags) {
+    const listener = Ci.nsIWebProgressListener;
+    if (progress?.isTopLevel && flags & listener.STATE_STOP && flags & listener.STATE_IS_NETWORK &&
+        pending.get(browser.permanentKey)?.stopped && !browser.webProgress?.isLoadingDocument)
+      this.#finish(browser);
+  }
+
+  #finish(browser) {
+    pending.delete(browser.permanentKey);
+    if (browser === this.#win.gBrowser.selectedBrowser) this.refresh();
+  }
 
   refresh() {
     const win = this.#win;
@@ -151,20 +196,29 @@ export class NightLoading {
       return;
     }
     const {channel} = entry;
-    const stage = channel.isPending() && phase(channel);
-    if (!stage) {
-      this.#panel?.remove();
-      this.#panel = this.#current = null;
-      pending.delete(browser.permanentKey);
+    const current = browser.browsingContext?.currentWindowGlobal;
+    const committed = current && current.innerWindowId !== entry.initialDocument &&
+      current.documentURI?.equalsExceptRef(channel.URI);
+    if (committed || (!channel.isPending() && !browser.webProgress?.isLoadingDocument)) {
+      this.#finish(browser);
       return;
     }
-    if (stage[0] === "cache" && recoverCache(browser, entry)) return;
+    const stage = entry.stopped ? ["delivery", "Передаём страницу во вкладку"] : phase(channel);
+    if (stage[0] === "cache" && !entry.attempted && channel.isPending()) {
+      try {
+        recoverCache(browser, entry);
+        if (pending.get(browser.permanentKey) !== entry) return;
+      } catch {
+        entry.attempted = true;
+      }
+    }
     if (elapsed < DELAY_MS) {
       this.#timer = win.setTimeout(() => this.refresh(), DELAY_MS - elapsed);
       return;
     }
     if (!this.#panel) this.#show(browser, entry);
-    const status = stage[1] + " · " + channel.URI.asciiHost;
+    if (entry.stopped || responseStatus(channel)) this.#panel.querySelector(".night-reconnect")?.remove();
+    const status = (extensionWaiting(channel) ? "Ждём расширение" : stage[1]) + " · " + channel.URI.asciiHost;
     if (this.#panel.firstChild.textContent !== status) this.#panel.firstChild.textContent = status;
     this.#timer = win.setTimeout(() => this.refresh(), 1000);
   }
@@ -192,8 +246,8 @@ export class NightLoading {
       panel.append(node);
       return node;
     };
-    if (canRetry(channel)) button("Переподключиться", "Повторить через новое соединение по HTTP/1.1 с сохранением HTTPS", () => {
-      if (!channel.isPending() || !phase(channel) || !canRetry(channel)) return;
+    if (!entry.stopped && canRetry(channel) && !responseStatus(channel)) button("Переподключиться", "Повторить через новое соединение по HTTP/1.1 с сохранением HTTPS", () => {
+      if (!channel.isPending() || responseStatus(channel) || !canRetry(channel)) return;
       const uri = channel.URI;
       retries.set(browser.permanentKey, {uri, kind: "connection", until: Date.now() + 3000});
       browser.loadURI(uri, {
@@ -202,16 +256,28 @@ export class NightLoading {
       });
     }).className = "night-reconnect";
     button("Диагностика", "Скопировать этап загрузки и время без адреса и данных сайта", node => {
-      const report = diagnostics(entry);
+      const report = diagnostics(entry, browser);
       Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(JSON.stringify(report));
       node.textContent = "Скопировано";
     });
+    if (Services.appinfo.OS === "WINNT" && Services.prefs.getBoolPref("night.import.completed", false)) {
+      const {NightProfiles} = ChromeUtils.importESModule("resource:///modules/night/NightProfiles.sys.mjs");
+      const {PrivateBrowsingUtils} = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
+      if (NightProfiles.context.managed && !PrivateBrowsingUtils.isWindowPrivate(win))
+        button("Чистый профиль", "Открыть вкладки в отдельном профиле", async node => {
+          node.disabled = true;
+          try { await NightProfiles.openCleanWindow(win); }
+          catch (error) { Services.prompt.alert(win, "Профили", error.message); }
+          finally { node.disabled = false; }
+        });
+    }
     button("×", "Скрыть", () => { entry.dismissed = true; this.refresh(); });
     doc.documentElement.append(panel);
   }
 
   destroy() {
     this.#win.clearTimeout(this.#timer);
+    this.#win.gBrowser.removeTabsProgressListener(this);
     this.#win.gBrowser.tabContainer.removeEventListener("TabSelect", this);
     this.#panel?.remove();
   }

@@ -243,12 +243,14 @@ export function convertZenSession(session = {}, sidebar = {}, legacy = {}) {
   return {
     session: {
       version: ["sessionrestore", 1],
+      savedGroups: [],
       windows,
       selectedWindow: Math.max(
         1,
         Math.min(session.selectedWindow || 1, windows.length),
       ),
       session: {
+        state: "stopped",
         lastUpdate: Date.now(),
         startTime: Date.now(),
         recentCrashes: 0,

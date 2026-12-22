@@ -241,6 +241,21 @@ def run(package, zen, extension, output):
         profile = night/'profile'
         marker = profile/'night-import-network-v1.json'
         assert json.loads(marker.read_text())['status'] == 'clean'
+        cache_marker = profile/'night-import-cache-v1.json'
+        assert json.loads(cache_marker.read_text())['status'] == 'clean'
+        cache_marker.unlink()
+        cache = profile/'cache2'
+        entries = cache/'entries'
+        entries.mkdir(parents=True, exist_ok=True)
+        (entries/'old-test-entry').write_bytes(b'stale')
+        subprocess.run([str(night/'Night.exe'), '--apply-import'], env=ENV, check=True, timeout=20)
+        assert not (entries/'old-test-entry').exists()
+        assert json.loads(cache_marker.read_text())['status'] == 'rebuilt'
+        entries.mkdir(exist_ok=True)
+        (entries/'new-test-entry').write_bytes(b'current')
+        subprocess.run([str(night/'Night.exe'), '--apply-import'], env=ENV, check=True, timeout=20)
+        assert (entries/'new-test-entry').read_bytes() == b'current'
+        (entries/'new-test-entry').unlink()
         marker.unlink()
         report = profile/'night-import-report.json'
         metadata = json.loads(report.read_text(encoding='utf-8'))

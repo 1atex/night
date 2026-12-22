@@ -12,6 +12,7 @@ class Site(BaseHTTPRequestHandler):
     release = threading.Event()
     stalled = 0
     cached = 0
+    delivered = 0
 
     def log_message(self, *_):
         pass
@@ -19,6 +20,8 @@ class Site(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == '/cached':
             Site.cached += 1
+        if self.path == '/delivery':
+            Site.delivered += 1
         if self.path == '/slow':
             Site.stalled += 1
             if Site.stalled == 1:
@@ -143,6 +146,33 @@ def run(binary, app_ini, output):
               Services.obs.removeObserver(w.cacheObserver,"http-on-examine-cached-response");
               w.heldCache?.resume();
             """)
+        chrome("""
+          w.pauseDelivery=req=>{
+            req.QueryInterface(Ci.nsIHttpChannel);
+            if (req.URI.spec!==arguments[0]+"/delivery" || w.delivery) return;
+            w.delivery=req;
+            req.suspend();
+          };
+          Services.obs.addObserver(w.pauseDelivery,"http-on-examine-response");
+          w.waiting=s.workspaces.newTab(arguments[0]+"/delivery");
+        """, origin)
+        try:
+            wait_for(lambda: chrome('return !!w.delivery;'))
+            wait_for(lambda: chrome('return panel?.textContent.includes("Получен ответ");'))
+            assert chrome("""
+              return w.delivery.responseStatus===200 && !panel.querySelector(".night-reconnect") &&
+                b.selectedBrowser.browsingContext.currentWindowGlobal.documentURI.spec==="about:blank" &&
+                panel.textContent.includes("Диагностика") && panel.getBoundingClientRect().width>0;
+            """)
+            chrome('b.selectedTab=w.seed;')
+            wait_for(lambda: chrome('return !panel;'))
+            chrome('b.selectedTab=w.waiting;')
+            wait_for(lambda: chrome('return panel?.textContent.includes("Диагностика");'))
+        finally:
+            chrome('Services.obs.removeObserver(w.pauseDelivery,"http-on-examine-response"); w.delivery?.resume();')
+        wait_for(lambda: chrome('return !panel && w.waiting.label==="Connected" && !w.waiting.hasAttribute("busy");'))
+        assert Site.delivered == 1
+        print('PASS: HTTP headers do not hide diagnostics before document delivery or cause a second request')
     finally:
         Site.release.set()
         client.cleanup()

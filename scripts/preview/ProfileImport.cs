@@ -9,6 +9,7 @@ using System.Web.Script.Serialization;
 internal static class ProfileImport
 {
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 };
+    private const string CacheMarker = "night-import-cache-v1.json";
     private const string NetworkMarker = "night-import-network-v1.json";
     private static readonly string[] RouteCaches = {
         "AlternateServices.bin", "AlternateServices.txt", "TRRBlacklist.txt"
@@ -16,7 +17,7 @@ internal static class ProfileImport
     private static readonly HashSet<string> Excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
         "parent.lock", "lock", ".parentlock", "cache2", "startupCache", "shader-cache", "thumbnails",
         "serviceworker.txt", "ssl_tokens_cache.bin", "ssl_tokens_cache.sqlite", "ssl_tokens_cache.sqlite-wal",
-        "ssl_tokens_cache.sqlite-shm", "ssl_tokens_cache.sqlite-journal", NetworkMarker, NetworkMarker + ".tmp",
+        "ssl_tokens_cache.sqlite-shm", "ssl_tokens_cache.sqlite-journal", CacheMarker, CacheMarker + ".tmp", NetworkMarker, NetworkMarker + ".tmp",
         "crashes", "minidumps", "datareporting", "safebrowsing", "chrome", "zen-themes", "user.js",
         "compatibility.ini", "addonStartup.json.lz4", "xulstore.json", "sessionCheckpoints.json",
         "signedInUser.json", "weave", "night-together.json", "night-notices.json", "night-watch-history.json"
@@ -104,6 +105,7 @@ internal static class ProfileImport
                     }
                 }
             }
+            Write(Path.Combine(stage, CacheMarker), new { status = "clean" });
             Write(Path.Combine(stage, NetworkMarker), new { status = "clean" });
             Write(report, new { status = "copied", files, bytes });
             return 0;
@@ -149,12 +151,36 @@ internal static class ProfileImport
         removed = count;
         return count == 0 ? null : kept.ToString();
     }
+    private static void ResetPageCache(string profile, string marker)
+    {
+        if (File.Exists(marker + ".tmp")) Regular(marker + ".tmp");
+        string cache = Path.Combine(profile, "cache2");
+        if (Directory.Exists(cache))
+        {
+            Regular(cache);
+            string entries = Path.Combine(cache, "entries");
+            if (Directory.Exists(entries))
+            {
+                Regular(entries);
+                Directory.Move(entries, Path.Combine(cache, "trash" + Guid.NewGuid().ToString("N")));
+            }
+            foreach (string index in new[] { "index", "index.log", "index.tmp" })
+            {
+                string path = Path.Combine(cache, index);
+                if (!File.Exists(path)) continue;
+                Regular(path);
+                File.Delete(path);
+            }
+        }
+        Write(marker, new { status = "rebuilt" });
+    }
     public static void RepairZenNetwork(string root)
     {
         string profile = Path.Combine(root, "profile");
         string marker = Path.Combine(profile, NetworkMarker);
         string report = Path.Combine(profile, "night-import-report.json");
-        if (!File.Exists(report) || File.Exists(marker)) return;
+        string cacheMarker = Path.Combine(profile, CacheMarker);
+        if (!File.Exists(report) || (File.Exists(marker) && File.Exists(cacheMarker))) return;
         try
         {
             Regular(profile);
@@ -163,7 +189,7 @@ internal static class ProfileImport
             if (File.Exists(parentLock)) Regular(parentLock);
             using (var profileLock = new FileStream(parentLock, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
             {
-                if (File.Exists(marker) || new FileInfo(report).Length > Json.MaxJsonLength) return;
+                if (new FileInfo(report).Length > Json.MaxJsonLength) return;
                 var import = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(report));
                 object source, date;
                 DateTimeOffset imported;
@@ -171,6 +197,8 @@ internal static class ProfileImport
                     !import.TryGetValue("importedAt", out date) ||
                     !DateTimeOffset.TryParse(date as string, CultureInfo.InvariantCulture, DateTimeStyles.None, out imported))
                     return;
+                if (!File.Exists(cacheMarker)) ResetPageCache(profile, cacheMarker);
+                if (File.Exists(marker)) return;
                 long micros = (imported.UtcDateTime.Ticks - new DateTime(1970, 1, 1).Ticks) / 10;
                 if (File.Exists(marker + ".tmp")) Regular(marker + ".tmp");
                 string workers = Path.Combine(profile, "serviceworker.txt");

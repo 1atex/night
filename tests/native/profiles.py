@@ -92,6 +92,11 @@ def run(package,output):
             assert (root/'night-active-profile').read_text()==id
             assert subprocess.run([str(launcher),'--profile-id','../profile'],env=env,timeout=10).returncode!=0
             assert subprocess.run([str(launcher),'--profile-id','0'*32],env=env,timeout=10).returncode!=0
+            clean=async_chrome(a,'return ChromeUtils.importESModule("resource:///modules/night/NightProfiles.sys.mjs").NightProfiles.createCleanProfile(Services.wm.getMostRecentWindow("navigator:browser"));')
+            clean_dir=root/'profiles'/clean/'profile'
+            assert (clean_dir/'sessionstore.jsonlz4').is_file()
+            assert not any((clean_dir/file).exists() for file in ('cookies.sqlite','key4.db','logins.json','extensions','storage','cache2','places.sqlite'))
+            assert content(a,'return document.cookie;')=='account=personal'
             stop(a);stop(b)
             launch();b=connect(2829)
             assert chrome(b,'return ChromeUtils.importESModule("resource:///modules/night/NightProfiles.sys.mjs").NightProfiles.context.id;')==id
@@ -100,6 +105,14 @@ def run(package,output):
             assert content(b,"return localStorage.getItem('account');")=='work'
             assert chrome(b,'return d.getElementById("night-profile-button").querySelector("img")?.src;')==photo
             stop(b)
+            prefs(clean_dir,2829)
+            launch('--profile-id',clean)
+            restored=connect(2829)
+            wait_for(lambda:chrome(restored,'return [...w.gBrowser.tabs].some(tab=>tab.hasAttribute("pending") && tab.linkedBrowser.currentURI.spec===arguments[0]);',url+'/personal'))
+            restored.set_context('content');restored.navigate(url+'/fresh')
+            assert content(restored,'return !document.cookie && !localStorage.getItem("account");')
+            stop(restored)
+            print('PASS: clean profile keeps sleeping web tabs without cookies, site storage or extensions',flush=True)
             result={'passed':True,'uploaded_avatar_persists':True,'existing_default_preserved':True,'passwords_bookmarks_cookies_storage_extensions_isolated':True,'separate_palette':True,'switch_reuses_window':True,'external_url_uses_selected_profile':True,'last_profile_restored':True,'invalid_profiles_rejected':True}
             (output/'profiles-result.json').write_text(json.dumps(result,indent=2));print('PASS: Windows profiles isolate data, reuse windows and restore the last profile',flush=True)
         finally:

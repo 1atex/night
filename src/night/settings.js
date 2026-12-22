@@ -996,6 +996,10 @@ window.addEventListener(
           } catch (error) { status(error.message); }
           finally { submit.disabled = false; }
         });
+        if (Services.appinfo.OS === "WINNT") {
+          const clean = card("Если сайты долго открываются", "Открой отдельный профиль с вкладками и папками этого окна, без расширений и данных сайтов. Прежний профиль останется в списке.");
+          clean.append(button("Открыть чистый профиль", () => NightProfiles.openCleanWindow(browserWindow)));
+        }
       } else profiles.append(element("p", "Создание и переключение профилей доступны при запуске через Night.exe.", {class: "card-caption"}));
       const sync = card("Аккаунт Mozilla", "Mozilla Sync переносит закладки, пароли, историю, расширения и выбранные настройки между устройствами. Вход в Google на сайте профиль браузера не переключает.");
       const title = element("strong", "", {id: "night-sync-state"});

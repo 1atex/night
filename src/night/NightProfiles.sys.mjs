@@ -39,7 +39,7 @@ export const NightProfiles = {
     }
     return profiles;
   },
-  async create(name, palette = "night") {
+  async create(name, palette = "night", session = null) {
     if (!this.context.managed) throw new Error("Запусти браузер через Night.exe, чтобы создавать профили.");
     name = profileName(name);
     if (!['night', 'graphite', 'midnight', 'mist'].includes(palette)) throw new Error("Неизвестная палитра.");
@@ -48,9 +48,45 @@ export const NightProfiles = {
     const root = this.rootFor(id), profile = PathUtils.join(root, "profile");
     await IOUtils.makeDirectory(profile);
     await IOUtils.writeUTF8(PathUtils.join(profile, "prefs.js"), `user_pref("night.onboarding.completed", true);\nuser_pref("night.ui.palette", ${JSON.stringify(palette)});\n`);
+    if (session) await IOUtils.writeJSON(PathUtils.join(profile, "sessionstore.jsonlz4"), session, {compress: true});
     await IOUtils.writeJSON(PathUtils.join(root, "night-profile.json"), {id, name}, {tmpPath: PathUtils.join(root, "night-profile.tmp")});
     Services.obs.notifyObservers(null, "night-profiles-changed");
     return id;
+  },
+  async openCleanWindow(window) {
+    if (PrivateBrowsingUtils.isWindowPrivate(window) || !this.context.managed || Services.appinfo.OS !== "WINNT")
+      throw new Error("Для восстановления открой обычное окно Night в Windows.");
+    if (!Services.prompt.confirm(window, "Открыть чистый профиль?",
+      "В отдельное окно перенесутся адреса обычных веб-вкладок, папки и пространства. Вкладки будут спать до выбора. Пароли, закладки, расширения и входы на сайты останутся в прежнем профиле. Вернуться можно через меню профилей.")) return;
+    const id = await this.createCleanProfile(window);
+    await this.open(id, window);
+  },
+  async createCleanProfile(window) {
+    if (PrivateBrowsingUtils.isWindowPrivate(window)) throw new Error("Приватные вкладки не переносятся.");
+    const {SessionStore} = ChromeUtils.importESModule("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs");
+    const {tabURL} = ChromeUtils.importESModule("resource:///modules/night/NightFavicon.sys.mjs");
+    const {recoverablePage} = ChromeUtils.importESModule("resource:///modules/night/NightLoading.sys.mjs");
+    const {items, active, folders} = window.gNightBrowser.shell.workspaces;
+    const tabs = [];
+    for (const tab of window.gBrowser.tabs) {
+      if (tab.closing || Number(tab.getAttribute("usercontextid"))) continue;
+      let uri;
+      try { uri = tab.hasAttribute("busy") ? recoverablePage(tab.linkedBrowser) : Services.io.newURI(tabURL(tab)); } catch { continue; }
+      if (!uri || !(uri.schemeIs("https") || uri.schemeIs("http")) || uri.userPass) continue;
+      const extData = {};
+      for (const key of ["night-workspace", "night-folder", "night-pinned", "night-title", "night-order", "night-node"]) {
+        const value = SessionStore.getCustomTabValue(tab, key);
+        if (value) extData[key] = value;
+      }
+      tabs.push({entries: [{url: uri.spec, title: tab.label}], index: 1, pinned: tab.pinned, extData});
+    }
+    tabs.push({entries: [{url: "about:newtab"}], index: 1, extData: {"night-workspace": active}});
+    const layout = JSON.stringify({items, active, folders, layoutVersion: 2});
+    const session = {version: ["sessionrestore", 1], savedGroups: [], selectedWindow: 1,
+      session: {state: "stopped", lastUpdate: Date.now(), startTime: Date.now(), recentCrashes: 0},
+      windows: [{tabs, selected: tabs.length, extData: {"night-workspaces": layout}}]};
+    const palette = Services.prefs.getStringPref("night.ui.palette", "night");
+    return this.create("Чистый профиль", ["night", "graphite", "midnight", "mist"].includes(palette) ? palette : "night", session);
   },
   async rename(id, name) { await this.customize(id, {name}); },
   async customize(id, changes) {
