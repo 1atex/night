@@ -18,7 +18,7 @@ using System.Runtime.InteropServices.ComTypes;
 [assembly: AssemblyDescription("Night Browser")]
 [assembly: AssemblyCompany("Night")]
 [assembly: AssemblyProduct("Night Browser")]
-[assembly: AssemblyVersion("0.18.6.0")]
+[assembly: AssemblyVersion("0.18.7.0")]
 
 internal static class Launcher
 {
