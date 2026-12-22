@@ -4,7 +4,7 @@ import {NightTogetherSounds} from "resource:///modules/night/NightTogetherSounds
 import {setTimeout, clearTimeout} from "resource://gre/modules/Timer.sys.mjs";
 import {PrivateBrowsingUtils} from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
 import {roomCommand,stateSignature} from "resource:///modules/night/TogetherUIModel.mjs";
-import {watchURL, mediaSample, roomTarget, watchIntent, acknowledgePlayerControl, pendingPlayerSeek} from "resource:///modules/night/WatchModel.mjs";
+import {watchURL, mediaSample, roomTarget, watchIntent, acknowledgePlayerControl, pendingPlayerControl} from "resource:///modules/night/WatchModel.mjs";
 
 const path = () => PathUtils.join(PathUtils.profileDir, "night-together.json");
 export const NightTogether = {
@@ -221,7 +221,7 @@ export const NightTogether = {
       if(!session.intent&&(session.wasHeld||session.wasAdvertisement&&playerStatus?.ready)){const target=roomTarget(room,state.serverTime);if(target){target.forceSeek=session.wasAdvertisement===true;await actor.sendQuery('NightWatch:Apply',target);}session.wasHeld=false;session.wasAdvertisement=false;}
       if(Date.now()-(session.historyAt??0)>15000&&local){session.historyAt=Date.now();NightWatchHistory.record({url:room.url,title:room.title||browser.contentTitle,position:roomTarget(room,state.serverTime)?.position??local.position,duration:local.duration,at:Date.now()});}
       if (session.intent && state.protocol >= 3) {
-        const intent = pendingPlayerSeek(session.intent, session.playerAck, room);
+        const intent = pendingPlayerControl(session.intent, session.playerAck, room);
         session.intent = null;
         session.pendingIntent = intent;
         try {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createService} from '../../services/together/server.mjs';
-import {watchIntent, roomTarget, acknowledgePlayerControl, pendingPlayerSeek} from '../../src/night/WatchModel.mjs';
+import {watchIntent, roomTarget, acknowledgePlayerControl, pendingPlayerControl} from '../../src/night/WatchModel.mjs';
 import {timelinePosition} from '../../services/together/timeline.mjs';
 
 test('seeking survives a subsequent play/rate event without turning the jump into an old position report',()=>{
@@ -58,12 +58,27 @@ test('a delayed local seek can follow confirmed play and seek events from the sa
   const room = snapshot(6, '2');
   const ack = acknowledgePlayerControl(play, control(2, 5, 'seeked'), room);
   const skip = {...control(3, 4, 'seeked'), position: 18};
-  assert.deepEqual(pendingPlayerSeek(skip, ack, room), {...skip, baseControlRevision: 6});
-  assert.equal(pendingPlayerSeek(skip, ack, snapshot(7, 'friend')), skip);
-  assert.equal(pendingPlayerSeek(skip, ack, {...room, sourceRevision: 1}), skip);
+  assert.deepEqual(pendingPlayerControl(skip, ack, room), {...skip, baseControlRevision: 6});
+  assert.equal(pendingPlayerControl(skip, ack, snapshot(7, 'friend')), skip);
+  assert.equal(pendingPlayerControl(skip, ack, {...room, sourceRevision: 1}), skip);
   const late = {...skip, sequence: 1};
-  assert.equal(pendingPlayerSeek(late, ack, room), late);
+  assert.equal(pendingPlayerControl(late, ack, room), late);
   const gap = acknowledgePlayerControl(play, control(2, 6, 'seeked'), snapshot(7, '2'));
-  assert.equal(pendingPlayerSeek(skip, gap, snapshot(7, '2')), skip);
+  assert.equal(pendingPlayerControl(skip, gap, snapshot(7, '2')), skip);
   assert.equal(acknowledgePlayerControl(play, control(2, 5, 'seeked'), snapshot(6, 'friend')), null);
+});
+
+
+test('play after seeking can arrive during the seek acknowledgement without losing the play command', () => {
+  const snapshot = {authority: 'server', sourceRevision: 0, controlRevision: 4, lastCommand: {id: 'seek'}};
+  const sample = {position: 3, paused: true, rate: 1};
+  const base = {baseControlRevision: 3, sourceRevision: 0};
+  const seek = watchIntent(null, sample, {...base, event: 'seeked', sequence: 10, seekSerial: 5, commandId: 'seek'});
+  const ack = acknowledgePlayerControl(null, seek, snapshot);
+  const play = watchIntent(null, {...sample, paused: false}, {...base, event: 'play', sequence: 11, commandId: 'play'});
+  assert.deepEqual(pendingPlayerControl(play, ack, snapshot), {...play, baseControlRevision: 4});
+  assert.equal(pendingPlayerControl(play, ack, {...snapshot, controlRevision: 5, lastCommand: {id: 'friend'}}), play);
+  assert.equal(pendingPlayerControl(play, ack, {...snapshot, sourceRevision: 1}), play);
+  const stale = {...play, sequence: 9};
+  assert.equal(pendingPlayerControl(stale, ack, snapshot), stale);
 });

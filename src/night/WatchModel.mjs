@@ -53,8 +53,9 @@ export function acknowledgePlayerControl(previous, intent, room) {
   };
 }
 
-export function pendingPlayerSeek(intent, acknowledged, room) {
-  if (!acknowledged || !intent.seek || !Number.isSafeInteger(intent.seekSerial) ||
+export function pendingPlayerControl(intent, acknowledged, room) {
+  if (!acknowledged || room.authority !== 'server' ||
+      (intent.seek ? !Number.isSafeInteger(intent.seekSerial) : !['play','pause','rate'].includes(intent.command)) ||
       !Number.isSafeInteger(intent.sequence) || intent.sequence <= acknowledged.sequence ||
       intent.sourceRevision !== acknowledged.source || room.sourceRevision !== acknowledged.source ||
       room.controlRevision !== acknowledged.revision || intent.baseControlRevision < acknowledged.first ||
