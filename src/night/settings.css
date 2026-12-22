@@ -550,8 +550,8 @@ kbd {
   }
 }
 
-.theme-choice[data-palette="night"] .theme-preview { background: #080809; }
-.theme-choice[data-palette="night"] .theme-preview b { background: #101012; }
+.theme-choice[data-palette="night"] .theme-preview { background: #10151e; }
+.theme-choice[data-palette="night"] .theme-preview b { background: #111721; }
 .button { border-radius: var(--night-pill); }
 .switch:checked { background: var(--night-accent); }
 .theme-choice[aria-pressed="true"] { border-color: var(--night-accent); }

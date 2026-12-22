@@ -68,12 +68,12 @@ def run(binary, log, app_ini=None, preview=False, screenshot=None):
                 updatesDisabled: !Services.policies.isAllowed("appUpdate"),
                 networkEnabled: Services.prefs.getBoolPref("night.network.enabled", false)};
             """)
-            assert ui == {"name": "Night", "panel": True, "button": True, "background": "rgb(32, 32, 35)", "updatesDisabled": True, "networkEnabled": True}, ui
+            assert ui == {"name": "Night", "panel": True, "button": True, "background": "rgb(32, 40, 54)", "updatesDisabled": True, "networkEnabled": True}, ui
             if screenshot:
                 browser.execute_async_script("const done = arguments[arguments.length - 1]; const w = Services.wm.getMostRecentWindow('navigator:browser'); w.requestAnimationFrame(() => w.requestAnimationFrame(done));")
                 Path(screenshot).write_bytes(base64.b64decode(browser.screenshot()))
             browser.execute_script("Services.wm.getMostRecentWindow('navigator:browser').gNightBrowser.close();")
-            print("PASS: packaged Night startup, tools panel, graphite CSS and update policy", flush=True)
+            print("PASS: packaged Night startup, tools panel, default palette and update policy", flush=True)
             browser.set_context("content")
         browser.set_context("chrome")
         browser.execute_script("""
