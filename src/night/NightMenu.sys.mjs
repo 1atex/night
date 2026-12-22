@@ -35,10 +35,10 @@ export class NightMenu {
     const body = this.#element("div", "", { class: "night-menu-body" });
     const windows = this.#element("div", "", { class: "night-menu-windows" });
     windows.append(
-      this.#action("window", "Новое окно", "", () => this.#command("cmd_newNavigator")),
+      this.#action("window", "Новое окно", "Ctrl+N", () => this.#command("cmd_newNavigator")),
       this.#action("private", "Приватное окно", "Ctrl+Shift+N", () => this.#command("Tools:PrivateBrowsing")),
     );
-    const library = this.#element("div", "", { class: "night-menu-group" });
+    const library = this.#element("div", "", { class: "night-menu-library" });
     library.append(
       this.#action("history", "История", "Ctrl+Shift+H", () => window.PlacesCommandHook.showPlacesOrganizer("History")),
       this.#action("bookmark", "Закладки", "Ctrl+Shift+O", () => window.PlacesCommandHook.showPlacesOrganizer("AllBookmarks")),
@@ -114,7 +114,10 @@ export class NightMenu {
       button.append(image);
     }
     if (label) button.append(this.#element("span", label, { class: "night-menu-label" }));
-    if (shortcut) button.append(this.#element("kbd", shortcut));
+    if (shortcut) {
+      button.title = label + " · " + shortcut;
+      button.append(this.#element("kbd", shortcut));
+    }
     button.addEventListener("click", () => {
       if (close) this.#panel.hidePopup();
       action();
@@ -166,12 +169,12 @@ export class NightMenu {
         this.#button.focus();
         return;
       }
-      if (!["ArrowDown", "ArrowUp", "Home", "End", "Tab"].includes(event.key)) return;
+      if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End", "Tab"].includes(event.key)) return;
       event.preventDefault();
       event.stopPropagation();
       const buttons = [...this.#panel.querySelectorAll("button:not(:disabled)")];
       const current = buttons.indexOf(this.#window.document.activeElement);
-      const direction = event.key === "ArrowUp" || event.key === "Tab" && event.shiftKey ? -1 : 1;
+      const direction = ["ArrowUp", "ArrowLeft"].includes(event.key) || event.key === "Tab" && event.shiftKey ? -1 : 1;
       const index = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (current + direction + buttons.length) % buttons.length;
       buttons[index].focus();
     } else {

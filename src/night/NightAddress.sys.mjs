@@ -13,6 +13,7 @@ export class NightAddress {
   #animation = null;
   #closing = false;
   #timer = null;
+  #progress;
   #actions;
   #popup;
 
@@ -28,13 +29,11 @@ export class NightAddress {
     if (this.#bar.hasAttribute("night-address-expanded") && !this.#closing) return;
     this.#closing = false;
     this.#animation?.cancel();
-    const rect = this.#window.document.getElementById("urlbar-container").getBoundingClientRect();
-    const left = Math.max(8, rect.left), top = rect.top;
-    this.#bar.style.setProperty("--night-address-left", `${left}px`);
-    this.#bar.style.setProperty("--night-address-top", `${top}px`);
-    this.#bar.style.setProperty("--night-address-rest-width", `${rect.width}px`);
     this.#bar.setAttribute("night-address-expanded", "true");
-    if (this.#motion()) this.#animation = this.#bar.animate([{width: `${rect.width}px`, opacity: .9}, {opacity: 1}], {duration: 170, easing: "cubic-bezier(.2,.8,.2,1)"});
+    if (this.#motion()) this.#animation = this.#bar.animate(
+      [{transform: "translateY(-9px) scale(.985)", opacity: .35}, {transform: "none", opacity: 1}],
+      {duration: 155, easing: "cubic-bezier(.16,1,.3,1)"},
+    );
   }
 
   #collapse() {
@@ -48,8 +47,10 @@ export class NightAddress {
     };
     if (!this.#bar.hasAttribute("night-address-expanded") || !this.#motion()) { finish(); return; }
     this.#closing = true;
-    const width = this.#bar.getBoundingClientRect().width;
-    this.#animation = this.#bar.animate([{width: `${width}px`}, {width: this.#bar.style.getPropertyValue("--night-address-rest-width")}], {duration: 140, easing: "cubic-bezier(.4,0,.2,1)"});
+    this.#animation = this.#bar.animate(
+      [{opacity: 1}, {transform: "translateY(-5px)", opacity: 0}],
+      {duration: 100, easing: "ease-in"},
+    );
     this.#animation.onfinish = finish;
   }
 
@@ -68,7 +69,8 @@ export class NightAddress {
     this.#label = doc.createElementNS("http://www.w3.org/1999/xhtml", "span");
     this.#label.id = "night-address-page";
     this.#label.setAttribute("aria-hidden", "true");
-    input.before(this.#icon, this.#label);
+    input.before(this.#icon);
+    input.append(this.#label);
     this.#actions = doc.createXULElement("toolbarbutton");
     this.#actions.id = "night-page-actions";
     this.#actions.className = "urlbar-icon";
@@ -89,6 +91,12 @@ export class NightAddress {
     });
     for (const event of ["TabSelect", "TabAttrModified", "SSTabRestored"])
       window.gBrowser.tabContainer.addEventListener(event, this);
+    this.#progress = {
+      onLocationChange: progress => {
+        if (progress?.isTopLevel) this.update();
+      },
+    };
+    window.gBrowser.addProgressListener(this.#progress);
     this.update();
   }
 
@@ -110,7 +118,7 @@ export class NightAddress {
     } else if (event.type === "focusin") {
       if (this.#bar.hasAttribute("night-address-editing")) this.#expand();
     } else if (["pointerdown", "input"].includes(event.type)) {
-      if (event.target.closest?.("#night-page-actions")) return;
+      if (event.target.closest?.("#page-action-buttons, #identity-box, #trust-icon-container, #identity-permission-box, .searchmode-switcher")) return;
       this.#expand();
     } else if (event.type === "focusout") {
       if (!this.#bar.contains(event.relatedTarget)) {
@@ -132,21 +140,25 @@ export class NightAddress {
     const w = this.#window, doc = w.document;
     const body = doc.createElementNS("http://www.w3.org/1999/xhtml", "div");
     body.className = "night-menu-body";
-    const add = (label, action) => {
+    const add = (icon, label, action) => {
       const button = doc.createElementNS("http://www.w3.org/1999/xhtml", "button");
-      button.type = "button"; button.textContent = label;
+      button.type = "button";
+      const glyph = doc.createElementNS("http://www.w3.org/1999/xhtml", "span");
+      glyph.className = "night-menu-icon";
+      glyph.style.setProperty("--menu-icon", "url(" + ICONS + icon + ".svg)");
+      button.append(glyph, label);
       button.addEventListener("click", event => { this.#popup.hidePopup(); action(event); });
       body.append(button);
     };
-    add("Разрешения сайта", event => {
+    add("shield", "Разрешения сайта", event => {
       w.gPermissionPanel.setAnchor(this.#actions, "bottomright topright");
       w.gPermissionPanel.openPopup(event);
       doc.getElementById("permission-popup")?.addEventListener("popuphidden", () => w.gPermissionPanel.setAnchor(null, "bottomleft topleft"), {once: true});
     });
-    add(doc.getElementById("star-button").hasAttribute("starred") ? "Изменить закладку" : "Добавить в закладки", () => w.PlacesCommandHook.bookmarkPage());
+    add("bookmark", doc.getElementById("star-button").hasAttribute("starred") ? "Изменить закладку" : "Добавить в закладки", () => w.PlacesCommandHook.bookmarkPage());
     const zoom = Math.round(w.ZoomManager.zoom * 100);
-    add(`Масштаб ${zoom}% · сбросить`, () => doc.getElementById("cmd_fullZoomReset").doCommand());
-    add("Информация о странице", () => w.BrowserCommands.pageInfo());
+    add("search", `Масштаб ${zoom}% · сбросить`, () => doc.getElementById("cmd_fullZoomReset").doCommand());
+    add("globe", "Информация о странице", () => w.BrowserCommands.pageInfo());
     this.#popup.replaceChildren(body);
     this.#actions.setAttribute("aria-expanded", "true");
     this.#popup.openPopup(this.#actions, "bottomright topright");
@@ -154,13 +166,16 @@ export class NightAddress {
 
   update() {
     const tab = this.#window.gBrowser.selectedTab;
-    const url = tab.linkedBrowser.currentURI.spec;
+    const uri = tab.linkedBrowser.currentURI;
+    const url = uri.spec;
     const home = /^(?:about:home|about:newtab)(?:[?#]|$)/.test(url);
     const internal = home ? ["Поиск", "search"] : internalPage(url);
     this.#bar.toggleAttribute("night-home-search", home);
-    const page = url === "chrome://browser/content/night/welcome.xhtml" ? "Первый запуск" : internal?.[0] ?? "";
+    const domain = uri.schemeIs("https") && !uri.userPass ? uri.asciiHostPort : "";
+    this.#bar.toggleAttribute("night-domain", !!domain);
+    const page = url === "chrome://browser/content/night/welcome.xhtml" ? "Первый запуск" : internal?.[0] ?? domain;
     if (this.#label.textContent !== page) this.#label.textContent = page;
-    this.#bar.toggleAttribute("night-internal-page", !!page);
+    this.#bar.toggleAttribute("night-internal-page", !!page && !domain);
     const saved = [tab.getAttribute("image"), SessionStore.getCustomTabValue(tab, "night-favicon")].find(validIcon);
     const source = internal ? ICONS + internal[1] + ".svg" : saved ||
       (url.startsWith("about:preferences") ? ICONS + "settings.svg" :
@@ -180,6 +195,8 @@ export class NightAddress {
       this.#window.gBrowser.tabContainer.removeEventListener(event, this);
     for (const type of ["pointerdown", "input", "focusin", "focusout"]) this.#bar.removeEventListener(type, this);
     this.#window.removeEventListener("keydown", this, true);
+    this.#window.gBrowser.removeProgressListener(this.#progress);
+    this.#bar.removeAttribute("night-domain");
     this.#icon.removeEventListener("error", this);
     this.#icon.remove();
     this.#label.remove();

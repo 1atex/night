@@ -162,9 +162,9 @@ def run(binary, app_ini, output):
           const count = w.gBrowser.tabs.length;
           w.document.getElementById('night-new-tab').click();
           const opened = w.gBrowser.tabs.length === count + 1;
-          const selector = w.document.getElementById('night-workspace-select');
-          selector.value = 'personal'; selector.dispatchEvent(new w.Event('change'));
-          selector.value = 'development'; selector.dispatchEvent(new w.Event('change'));
+          const switchSpace = id => w.document.querySelector('#night-spaces [data-space="' + id + '"]').click();
+          switchSpace('personal');
+          switchSpace('development');
           return {{filtered, opened, active: s.workspaces.active, count: s.workspaces.items.length}};
         """)
         assert state == {"filtered": True, "opened": True, "active": "development", "count": 2}, state

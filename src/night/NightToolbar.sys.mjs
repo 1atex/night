@@ -57,8 +57,9 @@ export class NightToolbar {
   }
 
   get automatic() {
-    return (this.#focus || Services.prefs.getBoolPref("night.ui.toolbar-autohide", false) ||
-      (Services.prefs.getStringPref("night.ui.navigation-layout", "sidebar") === "sidebar" && this.#root.hasAttribute("night-sidebar-collapsed"))) &&
+    const sidebar = Services.prefs.getStringPref("night.ui.navigation-layout", "sidebar") === "sidebar";
+    const compact = Services.prefs.getBoolPref("night.ui.tab-rail", false) || this.#root.hasAttribute("night-sidebar-collapsed");
+    return (this.#focus || (sidebar && compact) || Services.prefs.getBoolPref("night.ui.toolbar-autohide", false)) &&
       !this.#root.hasAttribute("inFullscreen") &&
       !this.#root.hasAttribute("inDOMFullscreen") &&
       !this.#root.hasAttribute("customizing");

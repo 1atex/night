@@ -7,17 +7,18 @@
 }
 #night-main-menu {
   --panel-padding: 0;
-  --panel-border-radius: 12px;
+  --panel-border-radius: 21px;
   --panel-background: var(--night-panel);
   --panel-border-color: #ffffff17;
   --panel-shadow: 0 16px 48px #0006;
 }
 .night-menu-body {
-  width: 304px;
+  box-sizing: border-box;
+  width: min(358px, 94vw);
   max-height: calc(100vh - 90px);
   overflow-y: auto;
   scrollbar-width: thin;
-  padding: 8px;
+  padding: 10px;
   color: var(--night-text);
   font: 13px var(--night-font);
 }
@@ -33,14 +34,14 @@
   padding: 7px 10px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 12px;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .night-menu-body button:hover {
-  background: color-mix(in srgb, var(--night-accent) 28%, transparent);
+  background: color-mix(in srgb, var(--night-accent) 15%, transparent);
 }
 .night-menu-body button:active {
   background: #c3ccd91c;
@@ -68,16 +69,39 @@
 }
 .night-menu-windows {
   display: flex;
-  gap: 5px;
-  padding: 2px 2px 8px;
+  gap: 7px;
+  padding-bottom: 5px;
 }
 .night-menu-windows button {
   background: var(--night-field);
-  border-color: transparent;
-  gap: 8px;
-  padding: 10px;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 4px;
   border-radius: var(--night-pill);
 }
+.night-menu-windows .night-menu-label { flex: none; }
+:is(.night-menu-windows, .night-menu-library) kbd { display: none; }
+.night-menu-library {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-block: 4px 8px;
+}
+.night-menu-library button {
+  flex-direction: column;
+  justify-content: center;
+  font-size: 11px;
+  min-height: 60px;
+  padding: 8px 0;
+  gap: 7px;
+}
+.night-menu-library .night-menu-icon {
+  width: 20px;
+  height: 20px;
+  flex-basis: 20px;
+  color: var(--night-accent);
+  opacity: 1;
+}
+.night-menu-library .night-menu-label { flex: none; }
 .night-menu-group {
   padding: 5px 0;
   border-top: 1px solid #ffffff09;
@@ -94,8 +118,9 @@
   color: #aeb3bf;
 }
 .night-menu-zoom button {
-  width: 30px;
-  min-height: 29px;
+  width: 34px;
+  border-radius: var(--night-pill);
+  min-height: 32px;
   justify-content: center;
   padding: 6px;
   background: var(--night-field);
@@ -109,7 +134,7 @@
   content: "";
   width: 20px;
   height: 12px;
-  border-radius: 8px;
+  border-radius: 12px;
   background: radial-gradient(circle at 6px 6px, #a4aab7 3px, transparent 3.5px), #ffffff12;
 }
 .night-menu-body button[aria-checked="true"]::after {

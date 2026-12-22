@@ -1,0 +1,96 @@
+:root[night-rail] {
+  --night-rail-width: 62px;
+}
+:root[night-rail] #night-sidebar {
+  width: var(--night-rail-width);
+  min-width: var(--night-rail-width);
+  padding: 6px 9px 10px;
+}
+:root[night-rail][night-toolbar-auto]:not([night-focus-mode], [night-sidebar-collapsed]) #navigator-toolbox {
+  left: var(--night-rail-width);
+}
+:root[night-rail] #night-sidebar #night-rail-controls {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+}
+:root[night-rail] #night-rail-controls button { width: 40px; height: 36px; }
+:root[night-rail] #night-rail-controls button::before { width: 20px; height: 20px; }
+:root[night-rail] #night-sidebar :is(#night-sidebar-resizer, #night-island-top, .night-island-capsule, #night-memory-status:not([data-message]), #night-focus-button, #night-find-tab, #night-workspace-collapse, #night-space-options, #night-add-workspace, #night-spaces button[aria-pressed="false"], .night-space-name, .night-tab-title, .night-tab-state, .night-folder-chevron, #night-tab-empty, .night-footer-actions > :not(#night-profile-button)) {
+  display: none;
+}
+:root[night-rail] #night-sidebar #night-new-tab {
+  font-size: 0 !important;
+  padding: 0;
+  height: 40px;
+  background-position: center !important;
+  background-size: 20px !important;
+}
+:root[night-rail] #night-sidebar .night-sidebar-header { padding: 0 2px 9px; }
+:root[night-rail] #night-sidebar .night-workspace-row { padding-block: 0; }
+:root[night-rail] #night-spaces button[aria-pressed="true"] {
+  justify-content: center;
+  padding: 0;
+  font-size: 15px;
+  background: transparent;
+}
+:root[night-rail] #night-spaces button[aria-pressed="true"]:hover { background: var(--night-hover); }
+:root[night-rail] #night-tabs-scroll { scrollbar-width: none; }
+:root[night-rail] #night-pinned-tabs { grid-template-columns: 1fr; }
+:root[night-rail] #night-sidebar .night-folder-children { margin: 0; padding: 0; border: 0; }
+:root[night-rail] #night-sidebar :is(.night-folder-main, .night-tab-main) { justify-content: center; padding-inline: 0; }
+:root[night-rail] #night-sidebar .night-tab-icon,
+:root[night-rail] #night-sidebar .night-tab-icon img { width: 19px; height: 19px; }
+:root[night-rail] #night-sidebar .night-tab-close {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  font-size: 14px !important;
+  background: var(--night-panel);
+}
+:root[night-rail] .night-tab:not(:hover, :focus-within) .night-tab-close { opacity: 0; pointer-events: none; }
+:root[night-rail] #night-sidebar .night-tab[data-selected]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 16px;
+  background: var(--workspace-color);
+  border-radius: 2px;
+}
+:root[night-rail] #night-sidebar .night-footer-actions { display: flex; justify-content: center; }
+:root[night-rail] #night-sidebar #night-together-dock { flex-direction: column; }
+:root[night-rail] #night-sidebar #night-together-watch {
+  font-size: 0;
+  gap: 0;
+  flex: none;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+:root[night-rail] #night-sidebar #night-together-watch::before { width: 18px; height: 18px; flex-basis: 18px; }
+:root[night-rail] #night-memory-status[data-message] {
+  position: fixed;
+  left: 64px;
+  bottom: 15px;
+  max-width: min(320px, 80vw);
+  background: var(--night-panel);
+  z-index: 108;
+}
+:root[night-rail]:not([night-search-open]) #night-sidebar #night-tab-search { display: none; }
+:root[night-rail][night-search-open] #night-sidebar {
+  width: min(var(--night-sidebar-width), 45vw);
+  min-width: min(var(--night-sidebar-width), 45vw);
+}
+:root[night-rail][night-search-open] #night-sidebar #night-rail-controls { flex-direction: row; }
+:root[night-rail][night-search-open] #night-sidebar .night-tab:not([data-pinned]) .night-tab-title,
+:root[night-rail][night-search-open] #night-sidebar .night-folder-main .night-tab-title,
+:root[night-rail][night-search-open] #night-sidebar #night-tab-empty:not([hidden]) { display: block; }
+:root[night-rail][night-search-open] #night-sidebar :is(.night-folder-main, .night-tab:not([data-pinned]) .night-tab-main) { justify-content: flex-start; padding-inline: 12px 22px; }
+:root[night-rail][night-search-open] #night-sidebar #night-pinned-tabs { grid-template-columns: repeat(4, 1fr); }

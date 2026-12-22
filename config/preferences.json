@@ -65,6 +65,7 @@
   "night.ui.palette": "night",
   "night.ui.density": "comfortable",
   "night.ui.sidebar-width": 280,
+  "night.ui.tab-rail": false,
   "night.ui.animations": true,
   "night.ui.toolbar-autohide": false,
   "browser.urlbar.suggest.topsites": false,

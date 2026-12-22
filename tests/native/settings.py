@@ -27,6 +27,12 @@ def run(binary, app_ini, output):
         browser.set_context('content')
         browser.navigate('about:preferences#appearance')
         wait_for(lambda: browser.execute_script("return document.querySelector('h1')?.textContent === 'Внешний вид';"))
+        for position, rail in [('top', True), ('top', False), ('sidebar', True), ('sidebar', False)]:
+            browser.execute_script("document.querySelectorAll('.layout-grid button')[arguments[0]].click();", script_args=[2 * (position == "top") + rail])
+            browser.set_context('chrome')
+            layout = browser.execute_script("const root=Services.wm.getMostRecentWindow('navigator:browser').document.documentElement;return ['night-rail','night-sidebar-navigation','night-toolbar-auto'].map(attr=>root.hasAttribute(attr));")
+            assert layout == [rail, position == "sidebar" and not rail, position == "sidebar" and rail], layout
+            browser.set_context('content')
         browser.execute_script("document.querySelector('[data-palette=midnight]').click(); document.querySelector('[data-pref=\"night.ui.density\"]').value = 'compact'; document.querySelector('[data-pref=\"night.ui.density\"]').dispatchEvent(new Event('change'));")
         browser.set_context('chrome')
         state = browser.execute_script("const r = Services.wm.getMostRecentWindow('navigator:browser').document.documentElement; return {palette:r.getAttribute('night-palette'),density:r.getAttribute('night-density')};")

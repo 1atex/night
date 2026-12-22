@@ -50,7 +50,7 @@
 #night-folder-tree:not(:empty) { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--night-line); }
 [data-drag-over] { background-color: #c3ccd917 !important; outline: 1px solid #c3ccd94a; outline-offset: -1px; }
 .night-tab[data-drag-over] { border-top: 2px solid var(--night-accent); }
-#night-workspace-drop { display: flex; flex-direction: column; border: 1px solid #ffffff12; border-radius: 9px; padding: 4px; }
+#night-workspace-drop { max-height: min(25vh, 160px); overflow: auto; flex: none; display: flex; flex-direction: column; border: 1px solid #ffffff12; border-radius: 9px; padding: 4px; }
 #night-workspace-drop button { padding: 8px; text-align: left; }
 #night-sidebar-resizer {
   position: absolute;
@@ -90,19 +90,19 @@
 }
 :root[night-sidebar-navigation] #urlbar-container {
   order: 100;
-  flex: 1 0 calc(100% - 42px);
-  width: calc(100% - 42px) !important;
+  flex: 1 0 calc(100% - 4px);
+  width: calc(100% - 4px) !important;
   min-width: 0 !important;
-  margin: 6px 40px 2px 2px;
+  margin: 6px 2px 2px;
 }
 :root[night-sidebar-navigation] #urlbar { font-size: 13px; }
 :root[night-sidebar-navigation] #urlbar[night-address-expanded] {
   position: fixed;
-  left: var(--night-address-left, 12px);
-  top: var(--night-address-top, 44px);
-  width: 640px;
-  max-width: calc(100vw - var(--night-address-left, 12px) - 16px);
-  height: 42px;
+  left: max(16px, (100vw - 676px) / 2);
+  top: clamp(20px, 12vh, 118px);
+  width: min(676px, 100vw - 32px);
+  max-width: none;
+  height: 50px;
   z-index: 105;
 }
 :root[night-sidebar-navigation] #nav-bar-customization-target::before {
@@ -129,5 +129,5 @@
 :root[night-sidebar-navigation] #unified-extensions-button {
   position: absolute;
   right: 8px;
-  top: 49px;
+  top: 6px;
 }

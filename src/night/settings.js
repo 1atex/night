@@ -151,7 +151,7 @@ window.addEventListener(
         "graphite",
       );
       for (const [key, label] of [
-        ["night", "Чёрная"],
+        ["night", "Сланец"],
         ["graphite", "Графит"],
         ["midnight", "Полночь"],
         ["mist", "Туман"],
@@ -184,7 +184,7 @@ window.addEventListener(
           element(
             "small",
             key === "night"
-              ? "Глубокий чёрный"
+              ? "Тёмный серо-синий"
               : key === "graphite"
               ? "Нейтральный серый"
               : key === "midnight"
@@ -196,8 +196,44 @@ window.addEventListener(
       }
       themes.append(grid);
       const layout = card("Интерфейс");
-      choice(layout, "Адрес и навигация", "В боковой панели или отдельной полосой над сайтом.",
-        "night.ui.navigation-layout", [["sidebar", "В боковой панели"], ["top", "Сверху"]], "sidebar");
+      const layouts = element("div", "", {
+        class: "theme-grid layout-grid", role: "group", "aria-label": "Вид окна",
+      });
+      const navigation = "night.ui.navigation-layout";
+      const rail = "night.ui.tab-rail";
+      const autohide = "night.ui.toolbar-autohide";
+      for (const [position, compact, title] of [
+        ["sidebar", false, "Всё слева"],
+        ["sidebar", true, "Значки"],
+        ["top", false, "Адрес сверху"],
+        ["top", true, "Сверху и значки"],
+      ]) {
+        const option = button("", () => {
+          Services.prefs.setStringPref(navigation, position);
+          Services.prefs.setBoolPref(rail, compact);
+        }, "theme-choice");
+        option.dataset.layout = position;
+        option.dataset.rail = String(compact);
+        const frame = element("div", "", {class: "theme-preview", "aria-hidden": "true"});
+        frame.append(element("i"), element("b"));
+        option.append(frame, element("span", title));
+        layouts.append(option);
+      }
+      const updateLayout = () => {
+        const position = Services.prefs.getStringPref(navigation, "sidebar");
+        const compact = String(Services.prefs.getBoolPref(rail, false));
+        for (const option of layouts.children) {
+          option.setAttribute("aria-pressed", String(option.dataset.layout === position && option.dataset.rail === compact));
+        }
+        layouts.toggleAttribute("data-autohide", Services.prefs.getBoolPref(autohide, false));
+      };
+      updateLayout();
+      const tracked = [navigation, rail, autohide];
+      for (const pref of tracked) Services.prefs.addObserver(pref, updateLayout);
+      sectionCleanup = () => {
+        for (const pref of tracked) Services.prefs.removeObserver(pref, updateLayout);
+      };
+      layout.append(layouts);
       choice(
         layout,
         "Плотность",
@@ -892,7 +928,7 @@ window.addEventListener(
         const form = element("form", "", {class: "profile-create", id: "night-create-profile"});
         const name = element("input", "", {id: "night-profile-name", placeholder: "Например, Рабочий", "aria-label": "Название нового профиля", maxlength: "40", required: "required"});
         const palette = element("select", "", {id: "night-profile-palette", "aria-label": "Оформление нового профиля"});
-        for (const [value, title] of [["night", "Чёрная"], ["graphite", "Графит"], ["midnight", "Полночь"], ["mist", "Туман"]]) palette.append(element("option", title, {value}));
+        for (const [value, title] of [["night", "Сланец"], ["graphite", "Графит"], ["midnight", "Полночь"], ["mist", "Туман"]]) palette.append(element("option", title, {value}));
         const submit = element("button", "Создать профиль", {type: "submit", class: "button"});
         form.append(name, palette, submit); profiles.append(form);
         form.addEventListener("submit", async event => {

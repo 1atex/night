@@ -81,7 +81,7 @@ def run(binary,app_ini,output):
         b.actions.sequence('key','address-open').key_down('\ue009').key_down('l').key_up('l').key_up('\ue009').perform()
         wait_for(lambda:chrome('return d.getElementById("urlbar").hasAttribute("night-address-expanded");'))
         time.sleep(.25)
-        assert chrome('return d.getElementById("urlbar").getBoundingClientRect().width>500;')
+        assert chrome('const r=d.getElementById("urlbar").getBoundingClientRect();return r.width>500 && Math.abs(r.x+r.width/2-w.innerWidth/2)<3;')
         b.find_element('id','urlbar-input').send_keys('official')
         wait_for(lambda:chrome('return w.gURLBar.view.isOpen;'))
         time.sleep(.3)

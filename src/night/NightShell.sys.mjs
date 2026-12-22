@@ -43,7 +43,8 @@ export class NightShell {
   #folders = new Map();
   #folderVersion = null;
   #resize = null;
-  #selector;
+  #spaces;
+  #menuAnchor;
   #status;
   #menu;
   #filter;
@@ -68,7 +69,8 @@ export class NightShell {
     this.observe();
     for (const event of EVENTS) window.addEventListener(event, this);
     window.addEventListener("keydown", this, true);
-    window.addEventListener("click", this);
+    window.addEventListener("pointerdown", this, true);
+    window.addEventListener("focusin", this, true);
     this.render();
   }
 
@@ -119,9 +121,11 @@ export class NightShell {
     });
     const heading = this.#element("header", "", { class: "night-sidebar-header" });
     heading.append(
-
       this.#button("Открыть вкладку", "Новая вкладка · Ctrl+T", () => this.workspaces.newTab(), {
         id: "night-new-tab",
+      }),
+      this.#button("", "Найти вкладку · Alt+P", () => this.#searchTabs(), {
+        id: "night-find-tab",
       }),
       this.#button("", "Только сайт · Alt+Shift+F", () => this.toolbar.toggleFocus(), {
         id: "night-focus-button",
@@ -131,30 +135,19 @@ export class NightShell {
     const workspace = this.#element("div", "", {
       class: "night-workspace-row",
     });
-    this.#selector = this.#element("select", "", {
-      id: "night-workspace-select",
-      "aria-label": "Рабочая область",
+    this.#spaces = this.#element("div", "", {
+      id: "night-spaces",
+      role: "group",
+      "aria-label": "Пространства",
     });
-    this.#selector.addEventListener("change", () =>
-      this.workspaces.switchTo(this.#selector.value),
-    );
     workspace.append(
       this.#button("", "Свернуть пространство", () => this.workspaces.toggleCollapsed(), {
         id: "night-workspace-collapse", "aria-expanded": "true", "aria-controls": "night-folder-tree night-tab-list",
       }),
-      this.#selector,
-      this.#button(
-        "+",
-        "Создать рабочую область",
-        () =>
-          this.#prompt("Название рабочей области", "", (name) =>
-            this.workspaces.create(name),
-          ),
-        { id: "night-add-workspace" },
-      ),
-      this.#button("···", "Настройки рабочей области", (event) =>
-        this.#workspaceMenu(event.currentTarget),
-      ),
+      this.#spaces,
+      this.#button("", "Управление пространством", event => this.#workspaceMenu(event.currentTarget), {
+        id: "night-space-options", "aria-haspopup": "menu",
+      }),
     );
     this.#filter = this.#element("input", "", {
       id: "night-tab-search",
@@ -163,6 +156,14 @@ export class NightShell {
       "aria-label": "Найти вкладку",
     });
     this.#filter.addEventListener("input", () => this.render());
+    this.#filter.addEventListener("keydown", event => {
+      if (event.isComposing || !["ArrowDown", "Enter"].includes(event.key)) return;
+      const match = this.#sidebar.querySelector(".night-tab-main");
+      if (!match) return;
+      event.preventDefault();
+      if (event.key === "Enter") match.click();
+      else match.focus();
+    });
     this.#pins = this.#element("div", "", {
       id: "night-pinned-tabs",
       "aria-label": "Избранное во всех пространствах",
@@ -248,8 +249,16 @@ export class NightShell {
         ),
       );
     const scroll = this.#element("div", "", {id: "night-tabs-scroll"});
-    scroll.append(this.#pins, workspace, this.#tree, this.#empty, this.#list);
-    this.#sidebar.append(islandTop, this.#filter, heading, scroll, footer);
+    scroll.append(this.#pins, this.#tree, this.#empty, this.#list);
+    const rail = this.#element("div", "", {id: "night-rail-controls"});
+    rail.append(
+      this.#button("", "Развернуть панель", () => this.#toggleRail(), {id: "night-rail-expand"}),
+      this.#button("", "Адрес и поиск · Ctrl+L", () => {
+        this.toolbar.reveal();
+        this.#window.gURLBar.select();
+      }, {id: "night-rail-address"}),
+    );
+    this.#sidebar.append(rail, islandTop, heading, this.#filter, workspace, scroll, footer);
     const resize = this.#element("div", "", {id: "night-sidebar-resizer", role: "separator", tabindex: "0", "aria-orientation": "vertical", "aria-label": "Ширина боковой панели", "aria-valuemin": "240", "aria-valuemax": "420"});
     const setWidth = value => Services.prefs.setIntPref("night.ui.sidebar-width", Math.max(240, Math.min(420, Math.round(value))));
     resize.addEventListener("pointerdown", event => {
@@ -295,8 +304,10 @@ export class NightShell {
     toggle.id = "night-sidebar-toggle";
     toggle.className = "toolbarbutton-1";
     toggle.setAttribute("label", "◧");
-    toggle.setAttribute("tooltiptext", "Боковая панель · Alt+B");
-    toggle.addEventListener("command", () => this.toggleSidebar());
+    toggle.addEventListener("command", () => {
+      if (doc.documentElement.hasAttribute("night-sidebar-collapsed")) this.toggleSidebar();
+      else this.#toggleRail();
+    });
     doc.getElementById("nav-bar-customization-target").prepend(toggle);
     const autohide = doc.createXULElement("toolbarbutton");
     autohide.id = "night-autohide-button";
@@ -336,13 +347,50 @@ export class NightShell {
       "--night-sidebar-width",
       `${Math.max(240, Math.min(420, Services.prefs.getIntPref("night.ui.sidebar-width", 280)))}px`,
     );
+    const rail = Services.prefs.getBoolPref("night.ui.tab-rail", false);
+    const changed = rail !== root.hasAttribute("night-rail");
+    root.toggleAttribute("night-rail", rail);
+    if (changed) {
+      this.#revealSelection = true;
+      this.render();
+    }
+    const toggle = this.#window.document.getElementById("night-sidebar-toggle");
+    const label = rail ? "Развернуть панель" : "Оставить только значки вкладок";
+    toggle.setAttribute("tooltiptext", label + " · Скрыть панель целиком — Alt+B");
+    toggle.setAttribute("aria-label", label);
+    toggle.setAttribute("aria-pressed", String(rail));
     root.toggleAttribute("night-show-search", Services.prefs.getBoolPref("night.ui.show-tab-search", false));
     root.toggleAttribute("night-show-memory", Services.prefs.getBoolPref("night.ui.show-memory-status", false));
     root.toggleAttribute("night-show-tools", Services.prefs.getBoolPref("night.ui.show-tools", true));
     this.#window.document.getElementById("night-sidebar-resizer")?.setAttribute("aria-valuenow", String(Services.prefs.getIntPref("night.ui.sidebar-width", 280)));
   }
 
+  #toggleRail() {
+    this.#clearSearch();
+    Services.prefs.setBoolPref("night.ui.tab-rail", !this.#sidebar.ownerDocument.documentElement.hasAttribute("night-rail"));
+    this.#window.gBrowser.selectedBrowser.focus();
+    this.#animate(this.#sidebar, [{opacity: .45, transform: "translateX(-6px)"}, {opacity: 1, transform: "none"}], 165);
+  }
+
+  #searchTabs() {
+    const root = this.#sidebar.ownerDocument.documentElement;
+    root.removeAttribute("night-sidebar-collapsed");
+    root.setAttribute("night-search-open", "true");
+    this.toolbar.observe();
+    this.#filter.focus();
+    this.#filter.select();
+  }
+
+  #clearSearch() {
+    if (!this.#filter.value && !this.#sidebar.ownerDocument.documentElement.hasAttribute("night-search-open")) return;
+    this.#filter.value = "";
+    this.#sidebar.ownerDocument.documentElement.removeAttribute("night-search-open");
+    this.#revealSelection = true;
+    this.render();
+  }
+
   toggleSidebar() {
+    this.#clearSearch();
     const root = this.#window.document.documentElement;
     root.toggleAttribute("night-sidebar-collapsed");
     this.toolbar.observe();
@@ -405,49 +453,62 @@ export class NightShell {
     row?.removeAttribute("data-closing");
   }
 
-  #showMenu(anchor, actions) {
+  #closeMenu(restore = false) {
+    const anchor = this.#menuAnchor;
     this.#menu?.remove();
-    this.#menu = this.#element("div", "", {
-      id: "night-context-menu",
-      role: "menu",
-    });
-    for (const [label, action] of actions)
-      this.#menu.append(
-        this.#button(
-          label,
-          label,
-          () => {
-            this.#menu?.remove();
-            this.#menu = null;
-            return action();
-          },
-          { role: "menuitem" },
-        ),
-      );
-    this.#sidebar.append(this.#menu);
-    const rect = anchor.getBoundingClientRect();
-    this.#menu.style.top = `${Math.min(rect.bottom, this.#window.innerHeight - this.#menu.offsetHeight - 12)}px`;
-    this.#menu.style.left = `${Math.min(rect.left, this.#window.innerWidth - this.#menu.offsetWidth - 12)}px`;
-    this.#menu.querySelector("button")?.focus();
-    this.#animate(
-      this.#menu,
-      [
-        { opacity: 0, transform: "translateY(-5px) scale(.97)" },
-        { opacity: 1, transform: "none" },
-      ],
-      150,
-    );
+    this.#menu = null;
+    this.#menuAnchor = null;
+    if (restore) anchor?.focus({preventScroll: true});
   }
 
-  #emojiPicker(anchor){
-    this.#showMenu(anchor,[]);const grid=this.#element('div','',{class:'night-emoji-picker',role:'group','aria-label':'Эмодзи пространства'});
-    for(const emoji of ['','🌙','💻','🧪','🎮','🎧','📚','💼','🏠','🦊','🐇','⚡','🎬','🛰️','🛠️','✨'])grid.append(this.#button(emoji||'×',emoji||'Без эмодзи',()=>{this.workspaces.setEmoji(emoji);this.#menu?.remove();this.#menu=null;}));this.#menu.append(grid);
+  #showMenu(anchor, actions, emojis = false) {
+    this.#closeMenu();
+    this.#menuAnchor = anchor;
+    const menu = this.#menu = this.#element("div", "", {
+      id: "night-context-menu", role: "menu",
+      "aria-label": anchor.getAttribute("aria-label") || "Действия",
+    });
+    if (emojis) menu.classList.add("night-emoji-picker");
+    for (const [label, action, icon, section] of actions) {
+      const item = this.#button(label, emojis && label === "×" ? "Без эмодзи" : label, () => {
+        this.#closeMenu();
+        return action();
+      }, {role: "menuitem"});
+      if (icon) item.style.setProperty("--item-icon", "url(chrome://browser/content/night/icons/" + icon + ".svg)");
+      if (section) item.dataset.section = section;
+      menu.append(item);
+    }
+    menu.addEventListener("keydown", event => {
+      const buttons = [...menu.children];
+      const index = buttons.indexOf(event.target);
+      const step = emojis ? 4 : 1;
+      const moves = {ArrowDown: step, ArrowUp: -step, ArrowLeft: -1, ArrowRight: 1, Home: -index, End: buttons.length - 1 - index};
+      if (event.key === "Tab") { this.#closeMenu(true); return; }
+      if (!Object.hasOwn(moves, event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      buttons[(index + moves[event.key] + buttons.length) % buttons.length].focus();
+    });
+    this.#sidebar.append(menu);
+    const rect = anchor.getBoundingClientRect();
+    const {innerWidth, innerHeight} = this.#window;
+    const top = rect.bottom + 5 + menu.offsetHeight <= innerHeight - 8
+      ? rect.bottom + 5 : Math.max(8, rect.top - menu.offsetHeight - 5);
+    menu.style.top = top + "px";
+    menu.style.left = Math.max(8, Math.min(rect.left, innerWidth - menu.offsetWidth - 8)) + "px";
+    menu.firstElementChild?.focus({preventScroll: true});
+    this.#animate(menu, [{opacity: 0, transform: "translateY(-4px) scale(.98)"}, {opacity: 1, transform: "none"}], 145);
+  }
+
+  #emojiPicker(anchor) {
+    const choices = ["×","🌙","💻","🧪","🎮","🎧","📚","💼","🏠","🦊","🐇","⚡","🎬","🛰️","🛠️","✨"];
+    this.#showMenu(anchor, choices.map(icon => [icon, () => this.workspaces.setEmoji(icon === "×" ? "" : icon)]), true);
   }
 
   #workspaceMenu(anchor) {
     this.#showMenu(anchor, [
-      ["Выбрать эмодзи",()=>this.#emojiPicker(anchor)],
-      ["Новая папка", () => this.#prompt("Название папки", "", name => this.workspaces.createFolder(name))],
+      ["Выбрать эмодзи", () => this.#emojiPicker(anchor), "smile"],
+      ["Новая папка", () => this.#prompt("Название папки", "", name => this.workspaces.createFolder(name)), "folder"],
       [
         "Переименовать",
         () =>
@@ -457,18 +518,17 @@ export class NightShell {
               (item) => item.id === this.workspaces.active,
             ).name,
             (name) => this.workspaces.rename(name),
-          ),
+          ), "edit",
       ],
-      ["Удалить область, сохранить вкладки", () => this.workspaces.remove()],
+      ...(this.workspaces.items.length > 1 ? [["Удалить область, сохранить вкладки", () => this.workspaces.remove(), "trash", "danger"]] : []),
     ]);
   }
 
   #tabMenu(tab, anchor) {
-    const browser = this.#window.gBrowser;
     const items = [
       [
         this.workspaces.isPinned(tab) ? "Открепить" : "Закрепить в пространстве",
-        () => this.workspaces.setPinned(tab, this.workspaces.isPinned(tab) ? "none" : "workspace"),
+        () => this.workspaces.setPinned(tab, this.workspaces.isPinned(tab) ? "none" : "workspace"), "pin",
       ],
       [
         this.#owner.memory.isProtected(tab)
@@ -477,20 +537,20 @@ export class NightShell {
         () => {
           this.#owner.memory.protect(tab, !this.#owner.memory.isProtected(tab));
           this.render();
-        },
+        }, "shield",
       ],
-      ["В избранное всех пространств", () => this.workspaces.setPinned(tab, "global")],
+      ["В избранное всех пространств", () => this.workspaces.setPinned(tab, "global"), "bookmark"],
       [this.#isSaved(tab) ? "Отправить в сон" : "Выгрузить сейчас", async () => {
         this.#status.removeAttribute("data-message");
         const unloaded = await (this.#isSaved(tab) ? this.#owner.memory.deactivate(tab) : this.#owner.memory.unload(tab));
         this.render();
         if (!unloaded) this.#report("Вкладка защищена, уже выгружена или страница не разрешила выгрузку");
-      }],
-      ["Открыть рядом с текущей", () => this.split(tab)],
-      ["Дублировать", () => this.#window.duplicateTabIn(tab, "tab")],
+      }, "moon"],
+      ["Открыть рядом с текущей", () => this.split(tab), "split", "group"],
+      ["Дублировать", () => this.#window.duplicateTabIn(tab, "tab"), "copy"],
       [
         tab.muted ? "Включить звук" : "Выключить звук",
-        () => tab.toggleMuteAudio(),
+        () => tab.toggleMuteAudio(), "volume",
       ],
     ];
     if (!tab.pinned)
@@ -498,12 +558,12 @@ export class NightShell {
         if (item.id !== this.workspaces.active)
           items.push([
             `В область «${item.name}»`,
-            () => this.workspaces.move(tab, item.id),
+            () => this.workspaces.move(tab, item.id), "forward",
           ]);
       }
     if (this.#isSaved(tab)) {
-      items.push([this.workspaces.folderOf(tab) ? "Удалить из папки" : "Удалить закреплённую вкладку", () => this.closeTab(tab, true)]);
-    } else items.push(["Закрыть", () => this.closeTab(tab)]);
+      items.push([this.workspaces.folderOf(tab) ? "Удалить из папки" : "Удалить закреплённую вкладку", () => this.closeTab(tab, true), "trash", "danger"]);
+    } else items.push(["Закрыть", () => this.closeTab(tab), "close", "danger"]);
     this.#showMenu(anchor, items);
   }
 
@@ -543,6 +603,8 @@ export class NightShell {
       tab.label,
       () => {
         browser.selectedTab = tab;
+        this.#clearSearch();
+        tab.linkedBrowser.focus();
         this.workspaces.focusHome(tab);
       },
       { class: "night-tab-main", role: "tab" },
@@ -563,7 +625,8 @@ export class NightShell {
       () => this.closeTab(tab),
       { class: "night-tab-close" },
     );
-    row.append(main, close);
+    const audio = this.#button("", "Выключить звук", () => tab.toggleMuteAudio(), {class: "night-tab-audio"});
+    row.append(main, audio, close);
     row.addEventListener("auxclick", (event) => {
       if (event.button === 1) {
         event.preventDefault();
@@ -586,7 +649,7 @@ export class NightShell {
         this.workspaces.move(this.#dragged, this.workspaces.workspaceOf(tab), this.workspaces.folderOf(tab), tab);
       }
     });
-    return { row, main, icon, title, state, close };
+    return { row, main, icon, title, state, close, audio };
   }
 
   #draggable(row, node) {
@@ -643,11 +706,11 @@ export class NightShell {
       main.addEventListener("contextmenu", event => {
         event.preventDefault();
         this.#showMenu(main, [
-          ["Новая папка внутри", () => this.#prompt("Название папки", "", name => this.workspaces.createFolder(name, folder.id))],
-          ["Переименовать", () => this.#prompt("Название папки", folder.name, name => this.workspaces.renameFolder(folder.id, name))],
-          ["На уровень выше", () => this.workspaces.move(folder.id, folder.workspace, this.workspaces.folders.find(item => item.id === folder.parentId)?.parentId ?? null)],
-          ...this.workspaces.items.filter(item => item.id !== folder.workspace).map(item => [`В пространство «${item.name}»`, () => this.workspaces.move(folder.id, item.id)]),
-          ["Удалить папку, сохранить вкладки", () => this.workspaces.removeFolder(folder.id)],
+          ["Новая папка внутри", () => this.#prompt("Название папки", "", name => this.workspaces.createFolder(name, folder.id)), "folder"],
+          ["Переименовать", () => this.#prompt("Название папки", folder.name, name => this.workspaces.renameFolder(folder.id, name)), "edit"],
+          ["На уровень выше", () => this.workspaces.move(folder.id, folder.workspace, this.workspaces.folders.find(item => item.id === folder.parentId)?.parentId ?? null), "back"],
+          ...this.workspaces.items.filter(item => item.id !== folder.workspace).map(item => [`В пространство «${item.name}»`, () => this.workspaces.move(folder.id, item.id), "forward"]),
+          ["Удалить папку, сохранить вкладки", () => this.workspaces.removeFolder(folder.id), "trash", "danger"],
         ]);
       });
       parts = {row, main, title, children}; this.#folders.set(folder.id, parts);
@@ -667,7 +730,13 @@ export class NightShell {
     const label = internal
       ? internal[0]
       : SessionStore.getCustomTabValue(tab, "night-title") || (tab.label === "New Tab" ? "Новая вкладка" : tab.label);
-    const { row, main, icon, title, state, close } = parts;
+    const { row, main, icon, title, state, close, audio } = parts;
+    const audible = !!(tab.soundPlaying || tab.muted);
+    audio.toggleAttribute("hidden", !audible);
+    const audioLabel = tab.muted ? "Включить звук" : "Выключить звук";
+    setAttribute(audio, "aria-label", audioLabel);
+    setAttribute(audio, "title", audioLabel);
+    audio.toggleAttribute("data-muted", !!tab.muted);
     row.toggleAttribute("data-loading", tab.hasAttribute("busy"));
     row.toggleAttribute("data-selected", tab.selected);
     row.toggleAttribute("data-split", !!tab.splitview);
@@ -694,8 +763,6 @@ export class NightShell {
     }
     const stateLabel = tab.hasAttribute("pending")
       ? "Спит"
-      : tab.soundPlaying
-      ? "♪"
       : this.#owner.memory.isProtected(tab)
         ? "◇"
         : tab.splitview
@@ -710,23 +777,53 @@ export class NightShell {
     setAttribute(close, "aria-label", closeLabel);
   }
 
+  #renderSpaces() {
+    const {items, active} = this.workspaces;
+    const key = JSON.stringify([active, items.map(({id, name, emoji}) => [id, name, emoji])]);
+    if (this.#spaces.dataset.items === key) return;
+    this.#spaces.dataset.items = key;
+    const current = items.find(item => item.id === active);
+    const visible = items.length <= 3 ? items : [current, ...items.filter(item => item !== current).slice(0, 1)];
+    this.#spaces.replaceChildren();
+    for (const item of visible) {
+      const button = this.#button("", item.name, event => {
+        if (item.id === this.workspaces.active) this.#spacePicker(event.currentTarget);
+        else this.workspaces.switchTo(item.id);
+      }, {"data-space": item.id, "aria-pressed": String(item.id === active)});
+      const mark = item.emoji || (items.length === 1 ? "" : Array.from(item.name)[0]?.toUpperCase());
+      button.append(this.#element("span", mark, {class: "night-space-icon", "aria-hidden": "true"}),
+        this.#element("span", item.name, {class: "night-space-name"}));
+      if (item.id === active) button.setAttribute("aria-haspopup", "menu");
+      this.#spaces.append(button);
+    }
+    const extra = items.length - visible.length;
+    this.#spaces.append(this.#button(extra ? "+" + extra : "", extra ? "Все пространства" : "Создать пространство",
+      event => extra ? this.#spacePicker(event.currentTarget) : this.#newSpace(), {id: "night-add-workspace"}));
+  }
+
+  #newSpace() {
+    this.#prompt("Название пространства", "", name => this.workspaces.create(name));
+  }
+
+  #spacePicker(anchor) {
+    this.#showMenu(anchor, [
+      ...this.workspaces.items.map(item => [
+        [item.emoji, item.name].filter(Boolean).join(" "),
+        () => this.workspaces.switchTo(item.id),
+        item.id === this.workspaces.active ? "check" : "tabs",
+      ]),
+      ["Создать пространство", () => this.#newSpace(), "plus", "group"],
+      ["Настроить пространство", () => this.#workspaceMenu(anchor), "settings"],
+    ]);
+  }
+
   render() {
     this.#structureDirty = false;
     this.#dirtyTabs.clear();
     const browser = this.#window.gBrowser;
     const query = this.#filter.value.trim().toLocaleLowerCase();
-    if (
-      JSON.stringify(this.workspaces.items) !== this.#selector.dataset.items
-    ) {
-      this.#selector.replaceChildren(
-        ...this.workspaces.items.map((item) =>
-          this.#element("option", (item.emoji?item.emoji+"  ":"")+item.name, { value: item.id }),
-        ),
-      );
-      this.#selector.dataset.items = JSON.stringify(this.workspaces.items);
-    }
-    this.#selector.value = this.workspaces.active;
-    const collapsed = this.workspaces.collapsed && !query;
+    this.#renderSpaces();
+    const collapsed = this.workspaces.collapsed && !query && !this.#sidebar.ownerDocument.documentElement.hasAttribute("night-rail");
     this.#sidebar.toggleAttribute("data-workspace-collapsed", collapsed);
     const collapse = this.#window.document.getElementById("night-workspace-collapse");
     setAttribute(collapse, "aria-expanded", String(!collapsed));
@@ -841,11 +938,9 @@ export class NightShell {
       this.#dirtyTabs.delete(event.target);
       if (this.#dragged === event.target) this.#endDrag();
     }
-    if (event.type === "click") {
-      if (this.#menu && !this.#menu.contains(event.target)) {
-        this.#menu.remove();
-        this.#menu = null;
-      }
+    if (event.type === "pointerdown" || event.type === "focusin") {
+      if (this.#menu && !this.#menu.contains(event.target)) this.#closeMenu();
+      if (!this.#sidebar.contains(event.target) && this.#sidebar.ownerDocument.documentElement.hasAttribute("night-search-open")) this.#clearSearch();
       return;
     }
     if (event.type === "keydown") {
@@ -857,11 +952,14 @@ export class NightShell {
         return;
       }
       if (event.key === "Escape") {
-        this.#menu?.remove();
-        this.#menu = null;
-        this.#filter.value = "";
-        this.#window.document.documentElement.removeAttribute("night-search-open");
-        this.render();
+        if (this.#menu) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.#closeMenu(true);
+        } else if (this.#sidebar.contains(event.target)) {
+          this.#clearSearch();
+          this.#window.gBrowser.selectedBrowser.focus();
+        }
         return;
       }
       if (!event.altKey || event.ctrlKey || event.metaKey) return;
@@ -869,14 +967,7 @@ export class NightShell {
       if (!["p", "b", "s"].includes(key)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (key === "p") {
-        this.#window.document.documentElement.removeAttribute(
-          "night-sidebar-collapsed",
-        );
-        this.#window.document.documentElement.setAttribute("night-search-open", "true");
-        this.toolbar.observe();
-        this.#filter.focus();
-      }
+      if (key === "p") this.#searchTabs();
       if (key === "b") this.toggleSidebar();
       if (key === "s") {
         try {
@@ -915,7 +1006,8 @@ export class NightShell {
     this.toolbar.destroy();
     for (const event of EVENTS) this.#window.removeEventListener(event, this);
     this.#window.removeEventListener("keydown", this, true);
-    this.#window.removeEventListener("click", this);
+    this.#window.removeEventListener("pointerdown", this, true);
+    this.#window.removeEventListener("focusin", this, true);
     if (this.#frame !== null) this.#window.cancelAnimationFrame(this.#frame);
     Services.prefs.removeObserver("night.ui.", this);
     this.workspaces.destroy();
