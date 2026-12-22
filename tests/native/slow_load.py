@@ -1,5 +1,6 @@
 import argparse
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -10,11 +11,14 @@ from smoke import wait_for
 class Site(BaseHTTPRequestHandler):
     release = threading.Event()
     stalled = 0
+    cached = 0
 
     def log_message(self, *_):
         pass
 
     def do_GET(self):
+        if self.path == '/cached':
+            Site.cached += 1
         if self.path == '/slow':
             Site.stalled += 1
             if Site.stalled == 1:
@@ -22,6 +26,8 @@ class Site(BaseHTTPRequestHandler):
         body = b'<!doctype html><title>Connected</title><link rel="icon" href="data:,">'
         self.send_response(200)
         self.send_header('Content-Type', 'text/html')
+        if self.path == '/cached':
+            self.send_header('Cache-Control', 'public, max-age=3600')
         self.send_header('Content-Length', str(len(body)))
         try:
             self.end_headers()
@@ -80,6 +86,49 @@ def run(binary, app_ini, output):
         attempts = chrome('Services.obs.removeObserver(w.checkChannel,"http-on-before-connect");return w.attempts;')
         assert len(attempts) == 3 and attempts[0] == attempts[2] and attempts[1] == [False,False,False,True], attempts
         print('PASS: stalled navigation is scoped to its tab, manual retry uses a fresh connection, next load is unchanged')
+        chrome('w.seed=s.workspaces.newTab(arguments[0]+"/cached");', origin)
+        wait_for(lambda: chrome('return w.seed.label==="Connected" && !w.seed.hasAttribute("busy");'))
+        assert Site.cached == 1
+        chrome("""
+          w.cacheFlags=[];
+          w.cacheObserver=(subject,topic)=>{
+            const req=subject.QueryInterface(Ci.nsIHttpChannel);
+            if (req.URI.spec!==arguments[0]+"/cached") return;
+            if (topic==="http-on-opening-request") {
+              w.cacheFlags.push(!!(req.loadFlags & Ci.nsIRequest.LOAD_BYPASS_CACHE));
+            } else if (!w.heldCache) {
+              req.suspend();
+              w.heldCache=req;
+            }
+          };
+          Services.obs.addObserver(w.cacheObserver,"http-on-opening-request");
+          Services.obs.addObserver(w.cacheObserver,"http-on-examine-cached-response");
+          w.reader=s.workspaces.newTab(arguments[0]+"/cached");
+        """, origin)
+        try:
+            wait_for(lambda: chrome('return !!w.heldCache;'))
+            assert chrome("""
+              const req=w.heldCache, timing=req.QueryInterface(Ci.nsITimedChannel);
+              return req.QueryInterface(Ci.nsICacheInfoChannel).isFromCache() &&
+                !!req.protocolVersion && !timing.requestStartTime && !timing.responseStartTime &&
+                !timing.dispatchFetchEventStartTime && !timing.domainLookupStartTime;
+            """)
+            chrome('b.selectedTab=w.seed;')
+            time.sleep(3)
+            assert Site.cached == 1 and chrome('return b.selectedTab===w.seed && !panel;')
+            chrome('b.selectedTab=w.reader;')
+            wait_for(lambda: chrome('return b.selectedTab===w.reader && w.reader.label==="Connected" && !w.reader.hasAttribute("busy") && !panel;'))
+            assert Site.cached == 2 and chrome('return w.cacheFlags;') == [False, True]
+        finally:
+            chrome("""
+              Services.obs.removeObserver(w.cacheObserver,"http-on-opening-request");
+              Services.obs.removeObserver(w.cacheObserver,"http-on-examine-cached-response");
+              w.heldCache?.resume();
+            """)
+        chrome('w.hit=s.workspaces.newTab(arguments[0]+"/cached");', origin)
+        wait_for(lambda: chrome('return w.hit.label==="Connected" && !w.hit.hasAttribute("busy");'))
+        assert Site.cached == 2, 'The next normal navigation did not use the refreshed cache'
+        print('PASS: selected stalled cache hit recovers once, background tab and subsequent cache hits are preserved')
     finally:
         Site.release.set()
         client.cleanup()
