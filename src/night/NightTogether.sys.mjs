@@ -4,7 +4,7 @@ import {NightTogetherSounds} from "resource:///modules/night/NightTogetherSounds
 import {setTimeout, clearTimeout} from "resource://gre/modules/Timer.sys.mjs";
 import {PrivateBrowsingUtils} from "resource://gre/modules/PrivateBrowsingUtils.sys.mjs";
 import {roomCommand,stateSignature} from "resource:///modules/night/TogetherUIModel.mjs";
-import {watchURL, mediaSample, roomTarget, watchIntent} from "resource:///modules/night/WatchModel.mjs";
+import {watchURL, mediaSample, roomTarget, watchIntent, acknowledgePlayerControl, pendingPlayerSeek} from "resource:///modules/night/WatchModel.mjs";
 
 const path = () => PathUtils.join(PathUtils.profileDir, "night-together.json");
 export const NightTogether = {
@@ -159,7 +159,7 @@ export const NightTogether = {
     const browser=session.tab.linkedBrowser,global=browser.browsingContext.currentWindowGlobal;
     if(!global||!watchURL(global.documentURI.spec)||!session.viewer&&watchURL(global.documentURI.spec)!==watchURL(session.source))return null;
     const actor=global.getActor('NightWatch');
-    if(actor!==session.actor){session.actor=actor;const sample=await actor.sendQuery('NightWatch:Start',{viewer:session.viewer,controlRevision:room.controlRevision??0,sourceRevision:room.sourceRevision??0});if(this.watchSession!==session||session.actor!==actor)return null;session.sample=mediaSample(sample);session.dirty=true;this.trace('player-attached');this.updateOverlay();}
+    if(actor!==session.actor){session.playerAck=null;session.actor=actor;const sample=await actor.sendQuery('NightWatch:Start',{viewer:session.viewer,controlRevision:room.controlRevision??0,sourceRevision:room.sourceRevision??0});if(this.watchSession!==session||session.actor!==actor)return null;session.sample=mediaSample(sample);session.dirty=true;this.trace('player-attached');this.updateOverlay();}
     return actor;
   },
   media(actor, value) {
@@ -221,9 +221,14 @@ export const NightTogether = {
       if(!session.intent&&(session.wasHeld||session.wasAdvertisement&&playerStatus?.ready)){const target=roomTarget(room,state.serverTime);if(target){target.forceSeek=session.wasAdvertisement===true;await actor.sendQuery('NightWatch:Apply',target);}session.wasHeld=false;session.wasAdvertisement=false;}
       if(Date.now()-(session.historyAt??0)>15000&&local){session.historyAt=Date.now();NightWatchHistory.record({url:room.url,title:room.title||browser.contentTitle,position:roomTarget(room,state.serverTime)?.position??local.position,duration:local.duration,at:Date.now()});}
       if (session.intent && state.protocol >= 3) {
-        const intent=session.intent; session.intent=null;session.pendingIntent=intent;
+        const intent = pendingPlayerSeek(session.intent, session.playerAck, room);
+        session.intent = null;
+        session.pendingIntent = intent;
         try {
-          const updated=await this.action({type:'room-control',room:room.id,revision:room.revision,...intent});
+          const {sequence, ...command} = intent;
+          const updated = await this.action({type:'room-control', room:room.id, revision:room.revision, ...command});
+          if (session.actor !== actor || this.watchSession !== session) return;
+          session.playerAck = acknowledgePlayerControl(session.playerAck, intent, updated.room);
           room=updated.room;session.roomSnapshot=room;session.snapshotAt=Date.now();session.serverTime=updated.serverTime;session.pendingIntent=null; session.revision=room.revision;session.controlRevision=room.controlRevision;
           if(session.intent&&session.intent.baseControlRevision===intent.baseControlRevision)session.intent.baseControlRevision=room.controlRevision;
           session.sent=Date.now();if(!session.viewer&&!session.intent){const target=roomTarget(room,updated.serverTime);if(target){target.forceSeek=intent.command==='seek'||intent.seek===true;target.settleSeekSerial=intent.seekSerial;await actor.sendQuery('NightWatch:Apply',target);}}this.trace("control-sent",{revision:room.revision});

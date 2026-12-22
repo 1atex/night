@@ -35,6 +35,29 @@ export function rememberVideo(records,item){
 
 export function watchIntent(previous, sample, value) {
   const command=value.event==='seeked'?'seek':value.event==='ratechange'?'rate':sample.paused?'pause':'play';
-  return {...sample,command,seek:command==='seek'||previous?.seek===true,seekSerial:value.seekSerial??previous?.seekSerial??null,
+  return {...sample,command,sequence:value.sequence,seek:command==='seek'||previous?.seek===true,seekSerial:value.seekSerial??previous?.seekSerial??null,
     commandId:previous?.commandId??value.commandId,baseControlRevision:previous?.baseControlRevision??value.baseControlRevision??0,sourceRevision:value.sourceRevision??0};
+}
+
+export function acknowledgePlayerControl(previous, intent, room) {
+  if (!Number.isSafeInteger(intent.sequence) || room.authority !== 'server' ||
+      room.lastCommand?.id !== intent.commandId || room.sourceRevision !== intent.sourceRevision ||
+      room.controlRevision !== intent.baseControlRevision + 1) return null;
+  const continuous = previous?.revision === intent.baseControlRevision &&
+    previous.source === intent.sourceRevision && previous.sequence < intent.sequence;
+  return {
+    first: continuous ? previous.first : intent.baseControlRevision,
+    revision: room.controlRevision,
+    source: room.sourceRevision,
+    sequence: intent.sequence,
+  };
+}
+
+export function pendingPlayerSeek(intent, acknowledged, room) {
+  if (!acknowledged || !intent.seek || !Number.isSafeInteger(intent.seekSerial) ||
+      !Number.isSafeInteger(intent.sequence) || intent.sequence <= acknowledged.sequence ||
+      intent.sourceRevision !== acknowledged.source || room.sourceRevision !== acknowledged.source ||
+      room.controlRevision !== acknowledged.revision || intent.baseControlRevision < acknowledged.first ||
+      intent.baseControlRevision >= acknowledged.revision) return intent;
+  return {...intent, baseControlRevision: acknowledged.revision};
 }

@@ -18,6 +18,7 @@ export class NightWatchChild extends JSWindowActorChild {
   #remoteSeek=null;
   #seekSerial=0;
   #controlRevision=0;
+  #controlSequence=0;
   #sourceRevision=0;
   #events = ['play','pause','seeking','seeked','ratechange','waiting','playing','ended','loadedmetadata'];
   #find() {
@@ -53,7 +54,12 @@ export class NightWatchChild extends JSWindowActorChild {
     else if(event.type==='seeking'&&this.#localSeek&&Math.abs(this.#localSeek.position-sample?.position)>.15)this.#localSeek={serial:++this.#seekSerial,position:sample?.position,at:Date.now()};
     const control=seeking?event.type==='seeking'||!this.#video?.seeking&&this.#localSeek?.sent!==true:['play','pause','ratechange'].includes(event.type);
     if (!this.#applying) {
-      this.sendAsyncMessage('NightWatch:Media', {sample,event:seeking?'seeked':event.type,control,seekSerial:this.#localSeek?.serial??null,baseControlRevision:this.#controlRevision,sourceRevision:this.#sourceRevision});
+      this.sendAsyncMessage('NightWatch:Media', {
+        sample, event: seeking ? 'seeked' : event.type, control,
+        seekSerial: this.#localSeek?.serial ?? null,
+        sequence: control ? ++this.#controlSequence : null,
+        baseControlRevision: this.#controlRevision, sourceRevision: this.#sourceRevision,
+      });
       if(seeking&&this.#localSeek)this.#localSeek.sent=true;
     }
   }
