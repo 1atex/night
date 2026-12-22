@@ -1114,6 +1114,7 @@ window.addEventListener(
       document.getElementById("description").textContent = sections[key][1];
       document.getElementById("content").replaceChildren();
       status("");
+      picker.value = key;
       for (const link of document.querySelectorAll("nav a"))
         link.setAttribute("aria-current", String(link.hash === `#${key}`));
       try {
@@ -1123,7 +1124,10 @@ window.addEventListener(
         console.error(error);
       }
     }
+    const picker = document.getElementById("section-picker");
+    picker.addEventListener("change", () => { location.hash = picker.value; });
     for (const [key, [name, , icon]] of Object.entries(sections)) {
+      picker.append(element("option", name, { value: key }));
       const link = element("a", "", { href: `#${key}` });
       link.append(
         element("img", "", {

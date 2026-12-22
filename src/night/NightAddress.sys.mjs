@@ -30,13 +30,11 @@ export class NightAddress {
     this.#animation?.cancel();
     const rect = this.#window.document.getElementById("urlbar-container").getBoundingClientRect();
     const left = Math.max(8, rect.left), top = rect.top;
-    const width = Math.min(640, this.#window.innerWidth - left - 16);
     this.#bar.style.setProperty("--night-address-left", `${left}px`);
     this.#bar.style.setProperty("--night-address-top", `${top}px`);
-    this.#bar.style.setProperty("--night-address-width", `${width}px`);
     this.#bar.style.setProperty("--night-address-rest-width", `${rect.width}px`);
     this.#bar.setAttribute("night-address-expanded", "true");
-    if (this.#motion()) this.#animation = this.#bar.animate([{width: `${rect.width}px`, opacity: .9}, {width: `${width}px`, opacity: 1}], {duration: 170, easing: "cubic-bezier(.2,.8,.2,1)"});
+    if (this.#motion()) this.#animation = this.#bar.animate([{width: `${rect.width}px`, opacity: .9}, {opacity: 1}], {duration: 170, easing: "cubic-bezier(.2,.8,.2,1)"});
   }
 
   #collapse() {
@@ -157,14 +155,16 @@ export class NightAddress {
   update() {
     const tab = this.#window.gBrowser.selectedTab;
     const url = tab.linkedBrowser.currentURI.spec;
-    const internal = internalPage(url);
+    const home = /^(?:about:home|about:newtab)(?:[?#]|$)/.test(url);
+    const internal = home ? ["Поиск", "search"] : internalPage(url);
+    this.#bar.toggleAttribute("night-home-search", home);
     const page = url === "chrome://browser/content/night/welcome.xhtml" ? "Первый запуск" : internal?.[0] ?? "";
     if (this.#label.textContent !== page) this.#label.textContent = page;
     this.#bar.toggleAttribute("night-internal-page", !!page);
     const saved = [tab.getAttribute("image"), SessionStore.getCustomTabValue(tab, "night-favicon")].find(validIcon);
     const source = internal ? ICONS + internal[1] + ".svg" : saved ||
       (url.startsWith("about:preferences") ? ICONS + "settings.svg" :
-       ["about:newtab", "about:home", "about:blank"].includes(url) ? ICONS + "search.svg" :
+       url === "about:blank" ? ICONS + "search.svg" :
        /^https?:/.test(url) ? "page-icon:" + url : ICONS + "globe.svg");
     if (source !== this.#source) {
       this.#source = source;
@@ -186,5 +186,6 @@ export class NightAddress {
     this.#popup.remove();
     this.#actions.remove();
     this.#bar.removeAttribute("night-internal-page");
+    this.#bar.removeAttribute("night-home-search");
   }
 }

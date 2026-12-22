@@ -74,10 +74,11 @@ main:has(#suggestions:not([hidden])) nav { visibility: hidden; }
   background-image: radial-gradient(ellipse 100% 85% at 8% 0%, color-mix(in srgb, var(--home-first) var(--home-intensity), transparent), transparent 80%), radial-gradient(ellipse 95% 90% at 100% 100%, color-mix(in srgb, var(--home-second) var(--home-intensity), transparent), transparent 85%);
   background-attachment: fixed;
 }
-#home-widgets { align-items: start; gap: 14px; }
+#home-widgets { align-items: stretch; gap: 14px; }
 .home-widget { background: color-mix(in srgb, var(--night-panel) 70%, transparent); border-color: color-mix(in srgb, var(--night-line) 75%, transparent); border-radius: 18px; padding: 18px; }
 .home-widget header { min-height: 24px; }
-.widget-caption { font-size: 12px; margin: 6px 0 14px; }
+.widget-caption { font-size: 12px; margin: 6px 0 0; }
+#home-tab-items:not(:empty), #home-island[data-connected] .widget-actions:has(button:not([hidden])) { margin-top: 10px; }
 .home-widget button { border-radius: var(--night-pill); }
 .home-widget .widget-link { padding: 4px 8px; }
 #home-tab-items { gap: 4px; margin: 0 -8px; }
@@ -91,10 +92,11 @@ main:has(#suggestions:not([hidden])) nav { visibility: hidden; }
 .widget-actions button { padding: 9px 13px; font-size: 12px; }
 nav a { max-width: 100%; }
 nav a > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-nav .home-add-link { width: auto; height: 36px; padding: 6px 12px; border-radius: var(--night-pill); font: inherit; font-size: 12px; color: var(--night-muted); background: none; }
+nav .home-add-link { width: auto; height: 36px; padding: 6px 12px; border-radius: var(--night-pill); font: inherit; font-size: 12px; color: var(--night-secondary); background: none; }
 nav .home-add-link:hover { background: var(--night-hover); color: var(--night-text); }
 #home-customize { font-size: 12px; margin-top: 22px; }
-#home-customize summary { padding: 6px 8px; border-radius: var(--night-pill); color: var(--night-secondary); }
+#home-customize summary { padding: 6px 0; margin-left: 18px; border-radius: var(--night-pill); color: var(--night-secondary); }
+#home-customize[open] summary { margin-left: 0; }
 #home-customize summary:hover { background: var(--night-hover); color: var(--night-text); }
 #home-customize[open] { padding: 16px; background: var(--night-panel); border: 1px solid var(--night-line); border-radius: 18px; }
 #home-customize fieldset { gap: 14px 18px; padding: 16px 0 4px; margin: 0; }

@@ -67,6 +67,21 @@ def run(binary, app_ini, output):
         assert browser.execute_script("const w=Services.wm.getMostRecentWindow('navigator:browser');const r=w.document.getElementById('night-sidebar').getBoundingClientRect();return r.x>=0 && r.width>=196;")
         (output / 'night-small-window.png').write_bytes(base64.b64decode(browser.screenshot()))
         browser.set_context('content')
+        browser.set_window_rect(width=810, height=680)
+        wait_for(lambda: browser.execute_script("return document.getElementById('section-picker').offsetWidth > 0;"))
+        assert browser.execute_script("""
+          const picker = document.getElementById("section-picker");
+          const matches = picker.value === "appearance" &&
+            picker.options.length === document.querySelectorAll("#navigation a").length &&
+            [...document.querySelectorAll(".nav-bottom a")].every(a => a.offsetWidth > 0);
+          picker.value = "memory";
+          picker.dispatchEvent(new Event("change"));
+          return matches;
+        """)
+        wait_for(lambda: browser.execute_script("return location.hash === '#memory' && document.querySelector('h1').textContent === 'Память';"))
+        browser.go_back()
+        wait_for(lambda: browser.execute_script("return document.getElementById('section-picker').value === 'appearance';"))
+        browser.set_window_rect(width=980, height=760)
         browser.navigate('chrome://browser/content/preferences/advanced.xhtml#privacy')
         wait_for(lambda: browser.execute_script("return !!document.querySelector('#categories');"))
         assert browser.execute_script("return !document.querySelector('parsererror');")

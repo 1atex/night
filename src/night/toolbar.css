@@ -332,13 +332,14 @@
 .night-tab-icon img, #night-address-icon { -moz-context-properties: fill; fill: var(--night-text); }
 
 #night-address-page { display: none; pointer-events: none; }
+#urlbar[night-home-search] { --night-page-label: var(--night-secondary); }
 #urlbar[night-internal-page]:not([focused]):not([night-address-editing]) #night-address-page {
   display: block;
   flex: 1;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--night-text);
+  color: var(--night-page-label, var(--night-text));
 }
 #urlbar[night-internal-page]:not([focused]):not([night-address-editing]) .urlbar-input-box {
   position: absolute;

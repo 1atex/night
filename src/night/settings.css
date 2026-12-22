@@ -58,7 +58,9 @@ button:disabled {
   top: 36px;
   align-self: start;
   height: calc(100vh - 72px);
-  min-height: 420px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .settings-title {
   display: flex;
@@ -423,32 +425,38 @@ kbd {
     display: none;
   }
 }
+#section-picker { display: none; }
 @media (max-width: 600px) {
   .settings-layout {
     display: block;
   }
   .settings-nav {
     position: static;
-    min-height: 0;
     height: auto;
-    margin-bottom: 25px;
+    overflow: visible;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 20px;
   }
-  .settings-title {
-    padding-bottom: 20px;
-  }
-  nav {
-    flex-direction: row;
-    overflow: auto;
-  }
-  nav a {
-    white-space: nowrap;
-  }
-  nav a img {
-    display: none;
+  .settings-title { padding: 0; }
+  #navigation { display: none; }
+  #section-picker {
+    display: block;
+    justify-self: end;
+    width: 100%;
+    max-width: 215px;
+    text-overflow: ellipsis;
   }
   .nav-bottom {
-    display: none;
+    grid-column: 1 / -1;
+    flex-flow: row wrap;
+    gap: 6px 18px;
+    padding: 0;
+    color: var(--night-secondary);
   }
+  .nav-bottom a { gap: 6px; padding-block: 4px; }
   .setting-row {
     gap: 15px;
   }

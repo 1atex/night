@@ -100,7 +100,8 @@
   position: fixed;
   left: var(--night-address-left, 12px);
   top: var(--night-address-top, 44px);
-  width: var(--night-address-width, min(640px, calc(100vw - 28px)));
+  width: 640px;
+  max-width: calc(100vw - var(--night-address-left, 12px) - 16px);
   height: 42px;
   z-index: 105;
 }

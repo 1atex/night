@@ -90,6 +90,15 @@ def run(binary,app_ini,output):
         wait_for(lambda:chrome('return !w.gURLBar.view.isOpen && !d.getElementById("urlbar").hasAttribute("night-address-expanded") && !w.gURLBar.focused;'))
         b.actions.sequence('key','address-reopen').key_down('\ue009').key_down('l').key_up('l').key_up('\ue009').perform()
         wait_for(lambda:chrome('return d.getElementById("urlbar").hasAttribute("night-address-expanded");'))
+        b.set_window_rect(width=610, height=650)
+        wait_for(lambda: chrome("""
+          const bar = d.getElementById("urlbar");
+          const rect = bar.getBoundingClientRect();
+          return bar.hasAttribute("night-address-expanded") && w.innerWidth < 650 &&
+            rect.width > 450 && rect.right <= w.innerWidth - 12;
+        """))
+        b.set_window_rect(width=1280, height=900)
+        wait_for(lambda: chrome('return d.getElementById("urlbar").getBoundingClientRect().width >= 630;'))
         chrome('w.gBrowser.selectedBrowser.focus();')
         wait_for(lambda:chrome('return !d.getElementById("urlbar").hasAttribute("night-address-expanded");'))
         (output/'search-result.json').write_text(json.dumps({'passed':True,'history':True,'engine_suggestions':True,'pref_respected':True,'stale_results_ignored':True,'escape_collapses':True,'blur_collapses':True}))

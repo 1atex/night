@@ -138,9 +138,12 @@
   text-align: left;
   color: var(--night-secondary) !important;
   font-size: 12px !important;
-  background: url("chrome://browser/content/night/icons/plus.svg") 11px center/16px no-repeat !important;
+  background-image: url("chrome://browser/content/night/icons/plus.svg") !important;
+  background-position: 12px center !important;
+  background-size: 18px !important;
+  background-repeat: no-repeat !important;
 }
-#night-new-tab:hover { background-color: var(--night-hover); }
+#night-new-tab:hover { background-color: var(--night-hover) !important; }
 .night-workspace-row { display: flex; align-items: center; margin: 4px 0 8px; padding: 0 4px 0 12px; min-height: 36px; }
 .night-workspace-row::before { content: ""; width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--workspace-color, var(--night-accent)); }
 #night-workspace-select { flex: 1; min-width: 0; padding: 8px 10px; cursor: pointer; font-weight: 600 !important; }

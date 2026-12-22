@@ -270,7 +270,10 @@ export class NightStartChild extends JSWindowActorChild {
     }
     doc.getElementById("home-widgets").hidden = !data.enabled.some(id => ["tabs", "island"].includes(id));
     doc.getElementById("home-workspace-name").textContent = data.workspace;
-    doc.getElementById("home-tab-count").textContent = `${data.loaded} загружено · ${data.sleeping} спят`;
+    const counts = [];
+    if (data.loaded) counts.push(`Загружено ${data.loaded}`);
+    if (data.sleeping) counts.push(`Выгружено ${data.sleeping}`);
+    doc.getElementById("home-tab-count").textContent = counts.join(" · ") || "Пока нет открытых сайтов";
     const list = doc.getElementById("home-tab-items");
     const key = JSON.stringify(data.tabs);
     if (list.dataset.items !== key) {
@@ -289,7 +292,6 @@ export class NightStartChild extends JSWindowActorChild {
         button.title = tab.sleeping ? `${tab.title} · загрузить вкладку` : tab.title;
         list.append(button);
       }
-      if (!data.tabs.length) { const empty = doc.createElement("p"); empty.className = "widget-caption"; empty.textContent = "Страницы этого пространства будут здесь."; list.append(empty); }
     }
     if (data.island) {
       doc.getElementById("home-island-status").textContent = data.island.status;

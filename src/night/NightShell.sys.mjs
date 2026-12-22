@@ -119,7 +119,7 @@ export class NightShell {
     const heading = this.#element("header", "", { class: "night-sidebar-header" });
     heading.append(
 
-      this.#button("Новая вкладка", "Новая вкладка · Ctrl+T", () => this.workspaces.newTab(), {
+      this.#button("Открыть вкладку", "Новая вкладка · Ctrl+T", () => this.workspaces.newTab(), {
         id: "night-new-tab",
       }),
       this.#button("", "Только сайт · Alt+Shift+F", () => this.toolbar.toggleFocus(), {
@@ -662,7 +662,7 @@ export class NightShell {
 
   #updateRow(tab, parts) {
     const uri = tab.linkedBrowser.currentURI.spec;
-    const internal = internalPage(uri) ?? (/^about:(home|newtab|blank)(?:[?#]|$)/.test(uri) ? ["Новая вкладка", "newtab"] : null);
+    const internal = internalPage(uri) ?? (/^about:(home|newtab|blank)(?:[?#]|$)/.test(uri) ? ["Новая вкладка", "moon"] : null);
     const label = internal
       ? internal[0]
       : SessionStore.getCustomTabValue(tab, "night-title") || (tab.label === "New Tab" ? "Новая вкладка" : tab.label);
@@ -743,7 +743,7 @@ export class NightShell {
       normal = [];
     for (const tab of tabs) {
       const uri = tab.linkedBrowser.currentURI.spec;
-      const internal = internalPage(uri) ?? (/^about:(home|newtab|blank)(?:[?#]|$)/.test(uri) ? ["Новая вкладка", "newtab"] : null);
+      const internal = internalPage(uri) ?? (/^about:(home|newtab|blank)(?:[?#]|$)/.test(uri) ? ["Новая вкладка", "moon"] : null);
       const label = internal
         ? internal[0]
         : SessionStore.getCustomTabValue(tab, "night-title") || (tab.label === "New Tab" ? "Новая вкладка" : tab.label);
