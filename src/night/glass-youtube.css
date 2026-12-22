@@ -9,3 +9,16 @@
 }
 :root:not(:fullscreen) ytd-watch-flexy #cinematics { display: none !important; }
 :root:not(:fullscreen) :is(#movie_player, #player-container, ytd-player) { background-color: black !important; }
+:root:not(:fullscreen) :is(#masthead-container, #masthead, ytd-masthead, #background.ytd-masthead,
+    #frosted-glass, #frosted-glass-without-player, #frosted-glass-with-player, #header.ytd-masthead,
+    #chips-wrapper.ytd-feed-filter-chip-bar-renderer, ytd-feed-filter-chip-bar-renderer) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+:root:not(:fullscreen) #masthead-container {
+  background-color: rgb(249 250 252 / .62) !important;
+  backdrop-filter: blur(20px) saturate(115%) !important;
+}
+:root[dark]:not(:fullscreen) #masthead-container { background-color: rgb(15 15 18 / .44) !important; }
+:root:not(:fullscreen) ytd-masthead :is(#frosted-glass, #background)::before,
+:root:not(:fullscreen) #masthead-container::after { background: transparent !important; }
